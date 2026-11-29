@@ -346,7 +346,7 @@ class CalcResultCard extends StatelessWidget {
         ],
         for (int i = 0; i < rowsData.length; i += 2) ...[
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(14),
@@ -373,7 +373,7 @@ class CalcResultCard extends StatelessWidget {
                         rowsData[i]['label'],
                         style: TextStyle(
                           color: isDark ? ktTextGray400 : Colors.black54,
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                         ),
                         maxLines: 1,
@@ -384,7 +384,7 @@ class CalcResultCard extends StatelessWidget {
                         rowsData[i]['value'],
                         style: TextStyle(
                           color: rowsData[i]['color'] ?? (isDark ? ktTextWhite : Colors.black87),
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           fontFamily: 'monospace',
                         ),
@@ -399,7 +399,7 @@ class CalcResultCard extends StatelessWidget {
                   Container(
                     width: 1,
                     height: 28,
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
                     color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.08),
                   ),
                   Expanded(
@@ -411,7 +411,7 @@ class CalcResultCard extends StatelessWidget {
                           rowsData[i + 1]['label'],
                           style: TextStyle(
                             color: isDark ? ktTextGray400 : Colors.black54,
-                            fontSize: 11,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w600,
                           ),
                           maxLines: 1,
@@ -422,7 +422,7 @@ class CalcResultCard extends StatelessWidget {
                           rowsData[i + 1]['value'],
                           style: TextStyle(
                             color: rowsData[i + 1]['color'] ?? (isDark ? ktTextWhite : Colors.black87),
-                            fontSize: 13,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                             fontFamily: 'monospace',
                           ),
