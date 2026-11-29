@@ -160,7 +160,7 @@ void ktShowDetailsSheet({
   List<Widget>? actions,
 }) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
-  
+
   // Extract highlighted item if any
   Map<String, dynamic>? highlightItem;
   final otherDetails = details.where((item) {
@@ -198,7 +198,7 @@ void ktShowDetailsSheet({
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          
+
           // Header
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
@@ -248,9 +248,9 @@ void ktShowDetailsSheet({
               ],
             ),
           ),
-          
+
           const Divider(height: 0.5),
-          
+
           // Highlight Section (Centered)
           if (highlightItem != null)
             Container(
@@ -283,9 +283,9 @@ void ktShowDetailsSheet({
                 ],
               ),
             ),
-            
+
           const Divider(height: 1),
-          
+
           // Content
           Flexible(
             child: ListView(
@@ -313,7 +313,7 @@ void ktShowDetailsSheet({
                           children: [
                             // Left Item
                             Expanded(child: _buildDetailItem(otherDetails[i], isDark)),
-                            
+
                             // Spacer & Divider if there's a second item
                             if (i + 1 < otherDetails.length) ...[
                               Container(
@@ -339,7 +339,7 @@ void ktShowDetailsSheet({
                         ),
                     ],
                   ),
-                
+
                 if (footerNote != null && footerNote.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -362,7 +362,7 @@ void ktShowDetailsSheet({
               ],
             ),
           ),
-          
+
           // Actions
           if (actions != null && actions.isNotEmpty)
             Container(

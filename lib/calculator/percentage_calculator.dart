@@ -1071,23 +1071,18 @@ class _IncomeTaxCalculatorScreenState extends State<IncomeTaxCalculatorScreen> {
           )),
           if (pastYearsComparison.isNotEmpty) ...[
             const Divider(color: ktBorderWhite5, height: 24),
-            const Text(
-              'Last 5 Financial Years Tax Comparison',
-              style: TextStyle(color: ktTextWhite, fontWeight: FontWeight.bold, fontSize: 13),
+            Text(
+              'Last 5 Financial Years (${_isNewRegime ? "New Regime" : "Old Regime"})',
+              style: const TextStyle(color: ktTextWhite, fontWeight: FontWeight.bold, fontSize: 13),
             ),
             const SizedBox(height: 10),
-            ...pastYearsComparison.map((item) {
-              final taxVal = item['tax'] as double;
-              final pctVal = item['avgPct'] as double;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: CalcResultRow(
-                  label: '${item['fy']} (Avg Tax: ${pctVal.toStringAsFixed(2)}%)',
-                  value: formatIndianCurrency(taxVal),
-                  color: ktCyan,
-                ),
-              );
-            }),
+            for (final item in pastYearsComparison) ...[
+              CalcResultRow(
+                label: '${item['fy']} (${item['regime']})',
+                value: '${formatIndianCurrency(item['tax'])} (${item['avgPct'].toStringAsFixed(1)}%)',
+                color: _isNewRegime ? ktCyan : ktOrange,
+              ),
+            ],
           ],
         ],
       ),
@@ -1096,18 +1091,25 @@ class _IncomeTaxCalculatorScreenState extends State<IncomeTaxCalculatorScreen> {
 
   List<Map<String, dynamic>> _calculatePastFiveYearsTax(double grossIncome, double deductions, bool isNewRegime) {
     List<Map<String, dynamic>> results = [];
-    results.add(_computeFYResult('FY 2024-25', grossIncome, deductions, isNewRegime, 2024));
-    results.add(_computeFYResult('FY 2023-24', grossIncome, deductions, isNewRegime, 2023));
-    results.add(_computeFYResult('FY 2022-23', grossIncome, deductions, isNewRegime, 2022));
-    results.add(_computeFYResult('FY 2021-22', grossIncome, deductions, isNewRegime, 2021));
-    results.add(_computeFYResult('FY 2020-21', grossIncome, deductions, isNewRegime, 2020));
-    return results;
-  }
+    final now = DateTime.now();
+    int currentFyStartYear = now.month >= 4 ? now.year : now.year - 1;
 
-  Map<String, dynamic> _computeFYResult(String fyLabel, double grossIncome, double deductions, bool isNewRegime, int fyYear) {
-    double tax = _computeIndiaTax(grossIncome, deductions, isNewRegime, fyYear);
-    double avgPct = grossIncome > 0 ? (tax / grossIncome) * 100 : 0;
-    return {'fy': fyLabel, 'tax': tax, 'avgPct': avgPct};
+    for (int i = 0; i < 5; i++) {
+      int fyYear = currentFyStartYear - i;
+      int nextYearShort = (fyYear + 1) % 100;
+      String label = 'FY $fyYear-${nextYearShort.toString().padLeft(2, '0')}';
+
+      double tax = _computeIndiaTax(grossIncome, deductions, isNewRegime, fyYear);
+      double avgPct = grossIncome > 0 ? (tax / grossIncome) * 100 : 0;
+
+      results.add({
+        'fy': label,
+        'tax': tax,
+        'avgPct': avgPct,
+        'regime': isNewRegime ? 'New Regime' : 'Old Regime',
+      });
+    }
+    return results;
   }
 
   double _computeIndiaTax(double grossIncome, double deductions, bool isNewRegime, int fyYear) {

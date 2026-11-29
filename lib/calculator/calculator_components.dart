@@ -273,36 +273,66 @@ class CalcResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: isDark ? null : Colors.white,
-        gradient: isDark
-            ? LinearGradient(
-                colors: [ktPrimary.withValues(alpha: 0.15), ktSecondary.withValues(alpha: 0.05)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              )
-            : null,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? ktPrimary.withValues(alpha: 0.2) : ktPrimary.withValues(alpha: 0.3),
+
+    // Extract CalcResultRow data from children
+    List<Map<String, dynamic>> rowsData = [];
+    for (var child in children) {
+      if (child is CalcResultRow) {
+        rowsData.add({
+          'label': child.label,
+          'value': child.value,
+          'color': child.color,
+        });
+      }
+    }
+
+    // If no CalcResultRow found, fall back to rendering children directly
+    if (rowsData.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isDark ? ktBorderWhite10 : Colors.black.withValues(alpha: 0.08),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title != null) ...[
+              Text(
+                title!.toUpperCase(),
+                style: TextStyle(
+                  color: isDark ? ktTextWhite : Colors.black87,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
                 ),
-              ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (title != null) ...[
-            Text(
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 12),
+            ],
+            ...children,
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12, left: 4),
+            child: Text(
               title!.toUpperCase(),
               style: TextStyle(
                 color: isDark ? ktTextWhite : Colors.black87,
@@ -312,11 +342,104 @@ class CalcResultCard extends StatelessWidget {
               ),
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 12),
-          ],
-          ...children,
+          ),
         ],
-      ),
+        for (int i = 0; i < rowsData.length; i += 2) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isDark ? ktBorderWhite10 : Colors.black.withValues(alpha: 0.08),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                // Left Column
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        rowsData[i]['label'],
+                        style: TextStyle(
+                          color: isDark ? ktTextGray400 : Colors.black54,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        rowsData[i]['value'],
+                        style: TextStyle(
+                          color: rowsData[i]['color'] ?? (isDark ? ktTextWhite : Colors.black87),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          fontFamily: 'monospace',
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                // Vertical Divider and Right Column if present
+                if (i + 1 < rowsData.length) ...[
+                  Container(
+                    width: 1,
+                    height: 28,
+                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.08),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          rowsData[i + 1]['label'],
+                          style: TextStyle(
+                            color: isDark ? ktTextGray400 : Colors.black54,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          rowsData[i + 1]['value'],
+                          style: TextStyle(
+                            color: rowsData[i + 1]['color'] ?? (isDark ? ktTextWhite : Colors.black87),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            fontFamily: 'monospace',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else
+                  const Expanded(child: SizedBox.shrink()),
+              ],
+            ),
+          ),
+          if (i + 2 < rowsData.length) const SizedBox(height: 10),
+        ],
+      ],
     );
   }
 }
@@ -425,9 +548,8 @@ void showCalcResultBottomSheet({
   IconData icon = Icons.calculate_rounded,
   Color themeColor = ktPrimary,
   bool fullWidth = false,
-  bool modernDesign = false,
-  EdgeInsetsGeometry contentPadding = const EdgeInsets.all(5),
- // EdgeInsetsGeometry contentPadding = const EdgeInsets.symmetric(horizontal: 0, vertical: 12),
+  bool modernDesign = true,
+  EdgeInsetsGeometry contentPadding = const EdgeInsets.all(16),
 }) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
 
