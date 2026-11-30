@@ -19,6 +19,8 @@ class PeriodFilterPanel extends StatelessWidget {
     required this.onNext,
     this.firstYear = 2020,
     this.title = 'FILTER PERIOD',
+    this.monthKey = const ValueKey('Month'),
+    this.yearKey = const ValueKey('Year'),
   });
 
   final String month;
@@ -30,6 +32,8 @@ class PeriodFilterPanel extends StatelessWidget {
   final VoidCallback onNext;
   final int firstYear;
   final String title;
+  final Key? monthKey;
+  final Key? yearKey;
 
   @override
   Widget build(BuildContext context) {
@@ -53,23 +57,30 @@ class PeriodFilterPanel extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.filter_alt,
-                      color: ktPrimary.withValues(alpha: 0.7), size: 14),
-                  const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Color(0xFFC7D2FE),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.filter_alt,
+                        color: ktPrimary.withValues(alpha: 0.7), size: 14),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        title,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFFC7D2FE),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   _actionButton(Icons.chevron_left, onPrevious),
                   const SizedBox(width: 6),
@@ -88,6 +99,7 @@ class PeriodFilterPanel extends StatelessWidget {
                   context: context,
                   label: 'MONTH',
                   value: month,
+                  key: monthKey,
                   items: ktMonths
                       .map((value) => DropdownMenuItem(
                             value: value,
@@ -105,6 +117,7 @@ class PeriodFilterPanel extends StatelessWidget {
                   context: context,
                   label: 'YEAR',
                   value: year,
+                  key: yearKey,
                   items: years
                       .map((value) => DropdownMenuItem(
                             value: value,
@@ -144,6 +157,7 @@ class PeriodFilterPanel extends StatelessWidget {
   }
 
   Widget _periodDropdown<T>({
+    Key? key,
     required BuildContext context,
     required String label,
     required T value,
@@ -152,6 +166,7 @@ class PeriodFilterPanel extends StatelessWidget {
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
+      key: key,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(

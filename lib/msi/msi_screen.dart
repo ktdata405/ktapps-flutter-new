@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../core_constants.dart';
+import '../core_ui_utils.dart';
+import '../core_utils.dart';
+import '../widgets/period_filter_panel.dart';
 import 'msi_journal_header.dart';
 import 'msi_service.dart';
 
@@ -215,6 +218,25 @@ class _MsiScreenState extends State<MsiScreen> {
     }
   }
 
+  void _changeMonth(int offset) {
+    int mi = ktMonths.indexOf(_month);
+    int yr = int.tryParse(_year) ?? getIndiaTime().year;
+    mi += offset;
+    if (mi < 0) {
+      mi = 11;
+      yr--;
+    } else if (mi > 11) {
+      mi = 0;
+      yr++;
+    }
+    if (yr >= 2020 && yr <= getIndiaTime().year) {
+      setState(() {
+        _month = ktMonths[mi];
+        _year = yr.toString();
+      });
+    }
+  }
+
   double _parse(String value) =>
       double.tryParse(value.replaceAll(',', '')) ?? 0;
   String _fmt(double value) => NumberFormat.currency(
@@ -282,26 +304,129 @@ class _MsiScreenState extends State<MsiScreen> {
   @override
   Widget build(BuildContext context) {
     final sections = _sections[_user]!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
-        title: const Text(
-          'MSI Entry',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        automaticallyImplyLeading: false,
+        backgroundColor: isDark ? ktBgDark.withValues(alpha: 0.9) : Colors.white,
+        elevation: 0,
+        titleSpacing: 12,
+        leadingWidth: 44,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'MSI',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isDark ? ktTextWhite : Colors.black87,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'Monthly Savings Investment',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isDark ? ktTextGray400 : Colors.black54,
+                fontSize: 9,
+              ),
+            ),
+          ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'MSI Reports',
-            icon: const Icon(Icons.menu_book_outlined),
-            onPressed: () => Navigator.pushNamed(context, '/report/msi'),
+          PopupMenuButton<String>(
+            tooltip: 'Switch investor',
+            initialValue: _user,
+            onSelected: (user) {
+              if (user == _user) return;
+              FocusScope.of(context).unfocus();
+              setState(() {
+                _user = user;
+                _loadDefaultsForUser(user);
+              });
+            },
+            itemBuilder:
+                (_) => [
+                  for (final name in const ['Kalyan', 'Layan'])
+                    CheckedPopupMenuItem(
+                      value: name,
+                      checked: name == _user,
+                      child: Text(name, style: const TextStyle(fontSize: 12)),
+                    ),
+                ],
+            child: Container(
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                color:
+                    isDark
+                        ? Colors.white.withOpacity(0.04)
+                        : Colors.black.withOpacity(0.05),
+                border: Border.all(
+                  color:
+                      isDark
+                          ? ktPanelBorder
+                          : Colors.black.withOpacity(0.1),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _user,
+                    style: TextStyle(
+                      color: isDark ? ktWhite70 : Colors.black87,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.keyboard_arrow_down,
+                    color: isDark ? ktWhite70 : Colors.black87,
+                    size: 12,
+                  ),
+                ],
+              ),
+            ),
           ),
-          IconButton(
-            tooltip: 'Home',
-            icon: const Icon(Icons.home_outlined),
-            onPressed: () => Navigator.pushNamed(context, '/'),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: 'MSI Reports',
+            child: ktHeaderIcon(
+              Icons.bar_chart_rounded,
+              () => Navigator.pushNamed(context, '/report/msi'),
+              context: context,
+              iconColor: isDark ? ktWhite70 : Colors.black87,
+            ),
           ),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: 'Home',
+            child: ktHeaderIcon(
+              Icons.home_rounded,
+              () => Navigator.pop(context),
+              context: context,
+              iconColor: isDark ? ktWhite70 : Colors.black87,
+            ),
+          ),
+          const SizedBox(width: 8),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            color:
+                isDark
+                    ? ktBorderWhite10
+                    : Colors.black.withValues(alpha: 0.08),
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -321,64 +446,24 @@ class _MsiScreenState extends State<MsiScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            JournalMasthead(
-                              title:
-                                  _isEdit
-                                      ? 'Edit journal entry'
-                                      : 'New journal entry',
-                              description:
-                                  'Record monthly contributions by platform.',
-                              user: _user,
-                              onUser: (user) {
-                                if (user == _user) return;
-                                FocusScope.of(context).unfocus();
-                                _user = user;
-                                _loadDefaultsForUser(user);
-                              },
-                            ),
-                            const SizedBox(height: 24),
-                            const JournalKicker('Contribution period'),
-                            const SizedBox(height: 10),
-                            LayoutBuilder(
-                              builder: (_, bounds) {
-                                final month = _periodPicker(
-                                  'Month',
-                                  _month,
-                                  ktMonths,
+                            PeriodFilterPanel(
+                              month: _month,
+                              year: int.tryParse(_year) ?? getIndiaTime().year,
+                              title: 'CONTRIBUTION PERIOD',
+                              monthKey: const ValueKey('Month'),
+                              yearKey: const ValueKey('Year'),
+                              onMonthChanged:
                                   (value) => setState(() => _month = value),
-                                );
-                                final year = _periodPicker(
-                                  'Year',
-                                  _year,
-                                  _years,
-                                  (value) => setState(() => _year = value),
-                                );
-                                if (bounds.maxWidth <
-                                    MediaQuery.textScalerOf(
-                                      context,
-                                    ).scale(220)) {
-                                  return Column(
-                                    children: [
-                                      month,
-                                      const SizedBox(height: 12),
-                                      year,
-                                    ],
-                                  );
-                                }
-                                return Row(
-                                  children: [
-                                    Flexible(child: month),
-                                    const SizedBox(width: 12),
-                                    Flexible(child: year),
-                                  ],
-                                );
-                              },
+                              onYearChanged:
+                                  (value) =>
+                                      setState(() => _year = value.toString()),
+                              onPrevious: () => _changeMonth(-1),
+                              onRefresh: () => _loadDefaultsForUser(_user),
+                              onNext: () => _changeMonth(1),
                             ),
                             const SizedBox(height: 28),
                             const JournalKicker('Platform ledger'),
                             const SizedBox(height: 4),
-                            const JournalHeading('Contributions'),
-                            const SizedBox(height: 12),
                             const Divider(height: 1),
                             for (final section in sections)
                               _buildSection(
@@ -400,30 +485,6 @@ class _MsiScreenState extends State<MsiScreen> {
     );
   }
 
-  Widget _periodPicker(
-    String label,
-    String selected,
-    List<String> options,
-    ValueChanged<String> onChanged,
-  ) {
-    return DropdownButtonFormField<String>(
-      key: ValueKey(label),
-      value: selected,
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-      ),
-      items: [
-        for (final option in {...options, selected})
-          DropdownMenuItem(value: option, child: Text(option)),
-      ],
-      onChanged: (value) {
-        if (value != null) onChanged(value);
-      },
-    );
-  }
-
   Widget _buildSection(_FieldSpec section, {required bool initiallyExpanded}) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -439,14 +500,33 @@ class _MsiScreenState extends State<MsiScreen> {
           tilePadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           shape: const Border(),
           collapsedShape: const Border(),
-          leading: CircleAvatar(
-            backgroundColor: scheme.secondaryContainer,
-            foregroundColor: scheme.onSecondaryContainer,
-            child: Icon(section.icon, size: 20),
+          leading: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: scheme.primary.withValues(alpha: 0.15),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Icon(
+                section.icon,
+                size: 20,
+                color: scheme.primary,
+              ),
+            ),
           ),
-          title: Text(section.title, style: theme.textTheme.titleMedium),
+          title: Text(
+            section.title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           subtitle: Text(
             '${section.fields.length} investments · ${_fmt(subtotal)}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           childrenPadding: const EdgeInsets.fromLTRB(4, 8, 4, 20),
           children: [

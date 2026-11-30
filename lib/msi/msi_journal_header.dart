@@ -44,11 +44,12 @@ class JournalMasthead extends StatelessWidget {
     super.key,
     required this.title,
     required this.description,
-    required this.user,
-    required this.onUser,
+    this.user,
+    this.onUser,
   });
-  final String title, description, user;
-  final ValueChanged<String> onUser;
+  final String title, description;
+  final String? user;
+  final ValueChanged<String>? onUser;
 
   @override
   Widget build(BuildContext context) {
@@ -57,16 +58,6 @@ class JournalMasthead extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.menu_book_outlined, size: 20, color: scheme.tertiary),
-            const SizedBox(width: 10),
-            const Flexible(child: JournalKicker('Personal finance')),
-            const SizedBox(width: 12),
-            const Expanded(child: Divider()),
-          ],
-        ),
-        const SizedBox(height: 10),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -86,45 +77,46 @@ class JournalMasthead extends StatelessWidget {
                 ),
               ],
             ),
-            PopupMenuButton<String>(
-              tooltip: 'Switch investor',
-              initialValue: user,
-              onSelected: onUser,
-              itemBuilder:
-                  (_) => [
-                    for (final name in const ['Kalyan', 'Layan'])
-                      CheckedPopupMenuItem(
-                        value: name,
-                        checked: name == user,
-                        child: Text(name),
+            if (user != null && onUser != null)
+              PopupMenuButton<String>(
+                tooltip: 'Switch investor',
+                initialValue: user,
+                onSelected: onUser,
+                itemBuilder:
+                    (_) => [
+                      for (final name in const ['Kalyan', 'Layan'])
+                        CheckedPopupMenuItem(
+                          value: name,
+                          checked: name == user,
+                          child: Text(name),
+                        ),
+                    ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer.withValues(alpha: .55),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.person_outline, color: scheme.primary, size: 19),
+                      const SizedBox(width: 8),
+                      Text(user!, style: theme.textTheme.labelLarge),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.expand_more_rounded,
+                        color: scheme.onSurfaceVariant,
+                        size: 18,
                       ),
-                  ],
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: .55),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.person_outline, color: scheme.primary, size: 19),
-                    const SizedBox(width: 8),
-                    Text(user, style: theme.textTheme.labelLarge),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.expand_more_rounded,
-                      color: scheme.onSurfaceVariant,
-                      size: 18,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 12),
