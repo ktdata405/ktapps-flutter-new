@@ -32,6 +32,18 @@ or edit it, filter by year, or use **Compare entries** to see monthly fund
 amounts side by side. On small screens, refresh, add, and home actions are
 grouped in the report-actions menu.
 
+Open **Appearance settings** from the report toolbar (or its menu on small
+screens). Under **Settings → Appearance**, choose **System**, **Light**, or
+**Dark** and a color palette: Indigo, Forest, Ocean, Plum, or Terracotta.
+System follows your device. Both choices are saved on this device and apply
+to the journal, contribution charts, and entry details without reloading data.
+
+**MSI Entry** uses the same journal layout and appearance settings. Select an
+investor, month, and year, then expand a platform to enter fund amounts. Each
+platform shows its subtotal; the monthly total and **Save** stay visible as you
+scroll. Opening **Edit record** from History pre-fills the entry and shows
+**Update** instead.
+
 ## EMI: credit cards and installment loans
 
 EMI Entry and EMI Report have **CC** (default) and **Loan** tabs. The CC tab

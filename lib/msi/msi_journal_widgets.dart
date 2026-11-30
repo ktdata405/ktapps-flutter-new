@@ -1,144 +1,18 @@
 part of 'msi_report_screen.dart';
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.masthead = false});
-
-  final String text;
-  final bool masthead;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    child: Text(
-      text,
-      style: TextStyle(
-        fontFamily: 'Georgia',
-        fontFamilyFallback: const ['Times New Roman', 'serif'],
-        fontSize:
-            masthead ? (MediaQuery.sizeOf(context).width < 600 ? 38 : 54) : 32,
-        height: 1.15,
-        letterSpacing: masthead ? -1.6 : -0.6,
-        color: Theme.of(context).colorScheme.onSurface,
-      ),
-    ),
-  );
-}
-
-class _Kicker extends StatelessWidget {
-  const _Kicker(this.label);
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    label.toUpperCase(),
-    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: Theme.of(context).colorScheme.tertiary,
-      letterSpacing: 1.6,
-      fontWeight: FontWeight.w700,
-    ),
-  );
-}
-
-class _Masthead extends StatelessWidget {
-  const _Masthead({required this.user, required this.onUser});
-  final String user;
-  final ValueChanged<String> onUser;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.menu_book_outlined, size: 20, color: scheme.tertiary),
-            const SizedBox(width: 10),
-            const Flexible(child: _Kicker('Personal finance')),
-            const SizedBox(width: 12),
-            const Expanded(child: Divider()),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 8,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _Heading('Investment journal', masthead: true),
-                const SizedBox(height: 4),
-                Text(
-                  'A considered view of your contributions.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'Switch investor',
-              initialValue: user,
-              onSelected: onUser,
-              itemBuilder:
-                  (_) => [
-                    for (final name in const ['Kalyan', 'Layan'])
-                      CheckedPopupMenuItem(
-                        value: name,
-                        checked: name == user,
-                        child: Text(name),
-                      ),
-                  ],
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: .55),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.person_outline, color: scheme.primary, size: 19),
-                    const SizedBox(width: 8),
-                    Text(user, style: Theme.of(context).textTheme.labelLarge),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.expand_more_rounded,
-                      color: scheme.onSurfaceVariant,
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Divider(height: 3, thickness: 2, color: scheme.onSurface),
-        const SizedBox(height: 3),
-        Divider(height: 1, color: scheme.onSurface),
-      ],
-    );
-  }
-}
-
 class _JournalMargin extends StatelessWidget {
   const _JournalMargin({
-    required this.total,
+    required this.totalAmount,
+    required this.currency,
     required this.market,
     required this.government,
     required this.visible,
     required this.onToggle,
     this.range,
   });
-  final String total, market, government;
+  final double totalAmount;
+  final String Function(num) currency;
+  final String market, government;
   final String? range;
   final bool visible;
   final VoidCallback onToggle;
@@ -147,6 +21,10 @@ class _JournalMargin extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final foreground = scheme.onPrimaryContainer;
+    final motionDuration =
+        MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 720);
     return Material(
       color: scheme.primaryContainer,
       borderRadius: BorderRadius.circular(18),
@@ -205,20 +83,46 @@ class _JournalMargin extends StatelessWidget {
                   Semantics(
                     label: visible ? null : 'Total hidden',
                     excludeSemantics: !visible,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        total,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.headlineMedium?.copyWith(
-                          fontFamily: 'Georgia',
-                          fontFamilyFallback: const ['serif'],
-                          fontWeight: FontWeight.w600,
-                          color: foreground,
-                        ),
-                      ),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child:
+                          visible
+                              ? TweenAnimationBuilder<double>(
+                                key: ValueKey(totalAmount),
+                                tween: Tween(begin: 0, end: totalAmount),
+                                duration: motionDuration,
+                                curve: Curves.easeOutCubic,
+                                builder:
+                                    (context, amount, _) => FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        currency(amount.round()),
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.headlineMedium?.copyWith(
+                                          fontFamily: 'Georgia',
+                                          fontFamilyFallback: const ['serif'],
+                                          fontWeight: FontWeight.w600,
+                                          color: foreground,
+                                        ),
+                                      ),
+                                    ),
+                              )
+                              : Text(
+                                '••••',
+                                key: const ValueKey('hidden-total'),
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.headlineMedium?.copyWith(
+                                  fontFamily: 'Georgia',
+                                  fontFamilyFallback: const ['serif'],
+                                  fontWeight: FontWeight.w600,
+                                  color: foreground,
+                                ),
+                              ),
                     ),
                   ),
                   Text(
@@ -232,8 +136,16 @@ class _JournalMargin extends StatelessWidget {
                       height: 24,
                       color: foreground.withValues(alpha: .2),
                     ),
-                    _AmountLine('Funds & stocks', market),
-                    _AmountLine('Govt. schemes', government),
+                    _AmountLine(
+                      'Funds & stocks',
+                      market,
+                      foreground: foreground,
+                    ),
+                    _AmountLine(
+                      'Govt. schemes',
+                      government,
+                      foreground: foreground,
+                    ),
                   ],
                   if (range != null) ...[
                     const SizedBox(height: 12),
@@ -271,9 +183,15 @@ class _JournalMargin extends StatelessWidget {
 }
 
 class _AmountLine extends StatelessWidget {
-  const _AmountLine(this.label, this.amount, {this.bold = false});
+  const _AmountLine(
+    this.label,
+    this.amount, {
+    this.bold = false,
+    this.foreground,
+  });
   final String label, amount;
   final bool bold;
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -286,14 +204,16 @@ class _AmountLine extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
+            color: foreground,
             fontWeight: bold ? FontWeight.bold : FontWeight.normal,
           ),
         ),
         Text(
           amount,
-          style: const TextStyle(
+          style: TextStyle(
+            color: foreground,
             fontWeight: FontWeight.w600,
-            fontFeatures: [FontFeature.tabularFigures()],
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
@@ -326,6 +246,11 @@ class _ContributionMix extends StatelessWidget {
       );
     }
 
+    final motionDuration =
+        MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 560);
+    final mixKey = active.map((item) => item.entry.value).join(',');
     return Semantics(
       label:
           'Contribution mix: ${active.map((item) => '${item.entry.key}, ${currency(item.entry.value)}, '
@@ -336,7 +261,7 @@ class _ContributionMix extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(child: _Kicker('Contribution mix')),
+                const Expanded(child: JournalKicker('Contribution mix')),
                 Text(
                   currency(total),
                   style: Theme.of(context).textTheme.labelMedium,
@@ -348,25 +273,36 @@ class _ContributionMix extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
               child: SizedBox(
                 height: 12,
-                child: LayoutBuilder(
-                  builder: (_, bounds) {
-                    var left = 0.0;
-                    final segments = <Widget>[];
-                    for (final item in active) {
-                      final width = bounds.maxWidth * item.entry.value / total;
-                      segments.add(
-                        Positioned(
-                          left: left,
-                          width: width,
-                          top: 0,
-                          bottom: 0,
-                          child: ColoredBox(color: item.color),
-                        ),
-                      );
-                      left += width;
-                    }
-                    return Stack(children: segments);
-                  },
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey(mixKey),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: motionDuration,
+                  curve: Curves.easeOutCubic,
+                  builder:
+                      (context, progress, _) => LayoutBuilder(
+                        builder: (_, bounds) {
+                          var left = 0.0;
+                          final segments = <Widget>[];
+                          for (final item in active) {
+                            final width =
+                                bounds.maxWidth *
+                                item.entry.value /
+                                total *
+                                progress;
+                            segments.add(
+                              Positioned(
+                                left: left,
+                                width: width,
+                                top: 0,
+                                bottom: 0,
+                                child: ColoredBox(color: item.color),
+                              ),
+                            );
+                            left += width;
+                          }
+                          return Stack(children: segments);
+                        },
+                      ),
                 ),
               ),
             ),
@@ -452,6 +388,10 @@ class _FundAmountLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final share = platformTotal > 0 ? amount / platformTotal : 0.0;
     final scheme = Theme.of(context).colorScheme;
+    final motionDuration =
+        MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 520);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Column(
@@ -480,11 +420,18 @@ class _FundAmountLine extends StatelessWidget {
           const SizedBox(height: 7),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: share,
-              minHeight: 4,
-              color: color,
-              backgroundColor: color.withValues(alpha: .14),
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey('$amount/$platformTotal'),
+              tween: Tween(begin: 0, end: share),
+              duration: motionDuration,
+              curve: Curves.easeOutCubic,
+              builder:
+                  (context, value, _) => LinearProgressIndicator(
+                    value: value,
+                    minHeight: 4,
+                    color: color,
+                    backgroundColor: color.withValues(alpha: .14),
+                  ),
             ),
           ),
           const SizedBox(height: 4),
@@ -504,10 +451,12 @@ class _PlatformLine extends StatelessWidget {
   const _PlatformLine({
     super.key,
     required this.platform,
+    required this.tint,
     required this.total,
     required this.funds,
   });
   final _Platform platform;
+  final Color tint;
   final String total;
   final List<Widget> funds;
 
@@ -523,7 +472,7 @@ class _PlatformLine extends StatelessWidget {
         leading: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: platform.color.withValues(alpha: .14),
+            color: tint.withValues(alpha: .14),
           ),
           child: Padding(
             padding: const EdgeInsets.all(9),
@@ -577,7 +526,7 @@ class _JournalNotice extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _Heading(title),
+      JournalHeading(title),
       const SizedBox(height: 8),
       Text(message),
       const SizedBox(height: 16),

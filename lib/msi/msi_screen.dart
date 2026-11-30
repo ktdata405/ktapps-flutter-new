@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../core_constants.dart';
-import '../core_ui_utils.dart';
+import 'msi_journal_header.dart';
 import 'msi_service.dart';
 
 class MsiScreen extends StatefulWidget {
-  const MsiScreen({super.key});
+  const MsiScreen({super.key, this.service});
+  final MsiService? service;
 
   @override
   State<MsiScreen> createState() => _MsiScreenState();
@@ -22,47 +23,74 @@ class _MsiScreenState extends State<MsiScreen> {
   late String _year;
 
   late final Map<String, TextEditingController> _controllers;
-  final _service = MsiService();
+  late final _service = widget.service ?? MsiService();
 
   static final Map<String, Map<String, double>> _defaults = {
     'Kalyan': {
-      'coin_quantum_liquid': 1331, 'coin_navi_nifty': 1331, 'coin_invesco_small': 1331, 'coin_axis_nifty': 1331,
-      'coin_birla_nifty': 1331, 'coin_dsp_nifty': 1331, 'coin_edelweiss_bond': 1331, 'coin_canara_small': 6655,
-      'coin_quant_small': 0, 'coin_birla_psu': 0, 'coin_power_grid': 0, 'nps_tier1': 5500, 'nps_tier2': 0,
-      'ssa_account': 2500, 'ppf_account': 10000,
+      'coin_quantum_liquid': 1331,
+      'coin_navi_nifty': 1331,
+      'coin_invesco_small': 1331,
+      'coin_axis_nifty': 1331,
+      'coin_birla_nifty': 1331,
+      'coin_dsp_nifty': 1331,
+      'coin_edelweiss_bond': 1331,
+      'coin_canara_small': 6655,
+      'coin_quant_small': 0,
+      'coin_birla_psu': 0,
+      'coin_power_grid': 0,
+      'nps_tier1': 5500,
+      'nps_tier2': 0,
+      'ssa_account': 2500,
+      'ppf_account': 10000,
     },
-    'Layan': {
-      'ind_jio_flexi': 0, 'ind_bandhan_small': 0, 'ind_ntpc_green': 0,
-    },
+    'Layan': {'ind_jio_flexi': 0, 'ind_bandhan_small': 0, 'ind_ntpc_green': 0},
   };
 
   static final Map<String, List<_FieldSpec>> _sections = {
     'Kalyan': [
       _FieldSpec(
-        title: 'Coin',
-        icon: Icons.currency_bitcoin,
+        title: 'Zerodha Coin',
+        icon: Icons.currency_rupee,
         fields: [
-          _FieldItem('coin_quantum_liquid', 'Quantum Liquid Debt Fund Max -10%'),
+          _FieldItem(
+            'coin_quantum_liquid',
+            'Quantum Liquid Debt Fund Max -10%',
+          ),
           _FieldItem('coin_navi_nifty', 'Navi Nifty 50 Index Funds'),
           _FieldItem('coin_invesco_small', 'Invesco India Small Cap Fund'),
           _FieldItem('coin_axis_nifty', 'Axis Nifty 100 Index Fund'),
-          _FieldItem('coin_birla_nifty', 'Aditya Birla Sun Life Nifty 50 Index'),
+          _FieldItem(
+            'coin_birla_nifty',
+            'Aditya Birla Sun Life Nifty 50 Index',
+          ),
           _FieldItem('coin_dsp_nifty', 'DSP Nifty 50 Index Fund'),
-          _FieldItem('coin_edelweiss_bond', 'EdelWeiss Bharat Bond FOF - Apr 2031'),
+          _FieldItem(
+            'coin_edelweiss_bond',
+            'EdelWeiss Bharat Bond FOF - Apr 2031',
+          ),
         ],
       ),
       _FieldSpec(
         title: 'Groww',
         icon: Icons.eco,
         fields: [
-          _FieldItem('coin_canara_small', 'Canara Robeco Small Cap Fund Direct'),
-          _FieldItem('coin_quant_small', 'Quant Small Cap Fund Direct Plan[Lum-sum]'),
-          _FieldItem('coin_birla_psu', 'Aditya Birla Sun Life PSU Equity Direct[Lum-sum]'),
+          _FieldItem(
+            'coin_canara_small',
+            'Canara Robeco Small Cap Fund Direct',
+          ),
+          _FieldItem(
+            'coin_quant_small',
+            'Quant Small Cap Fund Direct Plan[Lum-sum]',
+          ),
+          _FieldItem(
+            'coin_birla_psu',
+            'Aditya Birla Sun Life PSU Equity Direct[Lum-sum]',
+          ),
           _FieldItem('coin_power_grid', 'Power Grid Corp(Stock)'),
         ],
       ),
       _FieldSpec(
-        title: 'Govt Investments',
+        title: 'Govt. Schemes',
         icon: Icons.account_balance,
         fields: [
           _FieldItem('nps_tier1', 'NPS Tier - 1'),
@@ -97,10 +125,19 @@ class _MsiScreenState extends State<MsiScreen> {
   };
 
   static const _editMapping = {
-    'quantum_liquid': 'coin_quantum_liquid', 'navi_nifty': 'coin_navi_nifty', 'invesco_small': 'coin_invesco_small',
-    'axis_nifty': 'coin_axis_nifty', 'birla_nifty': 'coin_birla_nifty', 'dsp_nifty': 'coin_dsp_nifty',
-    'edelweiss_bond': 'coin_edelweiss_bond', 'canara_small': 'coin_canara_small', 'quant_small': 'coin_quant_small',
-    'birla_psu': 'coin_birla_psu', 'power_grid': 'coin_power_grid', 'ssa': 'ssa_account', 'ppf': 'ppf_account',
+    'quantum_liquid': 'coin_quantum_liquid',
+    'navi_nifty': 'coin_navi_nifty',
+    'invesco_small': 'coin_invesco_small',
+    'axis_nifty': 'coin_axis_nifty',
+    'birla_nifty': 'coin_birla_nifty',
+    'dsp_nifty': 'coin_dsp_nifty',
+    'edelweiss_bond': 'coin_edelweiss_bond',
+    'canara_small': 'coin_canara_small',
+    'quant_small': 'coin_quant_small',
+    'birla_psu': 'coin_birla_psu',
+    'power_grid': 'coin_power_grid',
+    'ssa': 'ssa_account',
+    'ppf': 'ppf_account',
   };
 
   @override
@@ -109,7 +146,9 @@ class _MsiScreenState extends State<MsiScreen> {
     final now = DateTime.now();
     _month = ktMonths[now.month - 1];
     _year = '${now.year}';
-    _controllers = { for (final field in _allKeys) field: TextEditingController() };
+    _controllers = {
+      for (final field in _allKeys) field: TextEditingController(),
+    };
     _loadDefaultsForUser(_user);
   }
 
@@ -131,8 +170,15 @@ class _MsiScreenState extends State<MsiScreen> {
   }
 
   static Iterable<String> get _allKeys => {
-    ..._sections.values.expand((s) => s).expand((s) => s.fields).map((f) => f.key),
-    'nj_dsp_midcap', 'nj_axis_midcap', 'nj_invesco_midcap', 'nj_kotak_emerging', 'nj_nippon_growth'
+    ..._sections.values
+        .expand((s) => s)
+        .expand((s) => s.fields)
+        .map((f) => f.key),
+    'nj_dsp_midcap',
+    'nj_axis_midcap',
+    'nj_invesco_midcap',
+    'nj_kotak_emerging',
+    'nj_nippon_growth',
   };
 
   void _loadDefaultsForUser(String user) {
@@ -169,10 +215,16 @@ class _MsiScreenState extends State<MsiScreen> {
     }
   }
 
-  double _parse(String value) => double.tryParse(value.replaceAll(',', '')) ?? 0;
-  String _fmt(double value) => NumberFormat.currency(locale: 'en_IN', symbol: '₹ ', decimalDigits: 2).format(value);
+  double _parse(String value) =>
+      double.tryParse(value.replaceAll(',', '')) ?? 0;
+  String _fmt(double value) => NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹ ',
+    decimalDigits: 2,
+  ).format(value);
 
-  List<_FieldItem> get _activeFields => _sections[_user]!.expand((s) => s.fields).toList();
+  List<_FieldItem> get _activeFields =>
+      _sections[_user]!.expand((s) => s.fields).toList();
 
   double get _total {
     double t = 0.0;
@@ -184,13 +236,21 @@ class _MsiScreenState extends State<MsiScreen> {
 
   Future<void> _save() async {
     setState(() => _loading = true);
-    final body = <String, dynamic>{'type': 'msi', 'action': _isEdit ? 'update' : 'add', 'month': _month, 'year': _year, 'user_select': _user};
+    final body = <String, dynamic>{
+      'type': 'msi',
+      'action': _isEdit ? 'update' : 'add',
+      'month': _month,
+      'year': _year,
+      'user_select': _user,
+    };
     for (final f in _activeFields) {
       body[f.key] = _parse(_controllers[f.key]!.text);
     }
     try {
       await _service.saveData(body);
-      if (mounted) _showToast('Investment details saved for $_month $_year ($_user).');
+      if (mounted) {
+        _showToast('Investment details saved for $_month $_year ($_user).');
+      }
     } catch (e) {
       if (mounted) _showToast('Failed to save data: $e', isError: true);
     } finally {
@@ -200,268 +260,337 @@ class _MsiScreenState extends State<MsiScreen> {
 
   void _showToast(String message, {bool isError = false}) {
     if (!mounted) return;
-    ktShowCustomToast(context, message);
+    final scheme = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor:
+              isError ? scheme.errorContainer : scheme.inverseSurface,
+          content: Text(
+            message,
+            style: TextStyle(
+              color:
+                  isError ? scheme.onErrorContainer : scheme.onInverseSurface,
+            ),
+          ),
+        ),
+      );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sections = _sections[_user]!;
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF070B14) : ktLightScaffoldBg,
-      appBar: _buildAppBar(context),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isMobile = constraints.maxWidth < 600;
-          
-          return Stack(children: [
-            Positioned.fill(child: _buildGlowEffect()),
-            Positioned.fill(child: CustomPaint(painter: GridPainter(isDark: isDark))),
-            ListView(padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 0, isMobile ? 16 : 24, 120), children: [
-              const SizedBox(height: 20),
-              _buildHeaderConfigCard(isMobile),
-              const SizedBox(height: 40),
-              ..._sections[_user]!.map((s) => _buildSection(s, constraints.maxWidth)),
-            ]),
-            if (_loading) Container(color: Colors.black54, child: const Center(child: CircularProgressIndicator(color: Color(0xFF3299FF)))),
-          ]);
-        }
+      appBar: AppBar(
+        centerTitle: false,
+        title: const Text(
+          'MSI Entry',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'MSI Reports',
+            icon: const Icon(Icons.menu_book_outlined),
+            onPressed: () => Navigator.pushNamed(context, '/report/msi'),
+          ),
+          IconButton(
+            tooltip: 'Home',
+            icon: const Icon(Icons.home_outlined),
+            onPressed: () => Navigator.pushNamed(context, '/'),
+          ),
+        ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _loading ? null : _save,
-        label: Text(_isEdit ? 'Update' : 'Save', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1, color: ktWhite)),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: IgnorePointer(
+                ignoring: _loading,
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 960),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            JournalMasthead(
+                              title:
+                                  _isEdit
+                                      ? 'Edit journal entry'
+                                      : 'New journal entry',
+                              description:
+                                  'Record monthly contributions by platform.',
+                              user: _user,
+                              onUser: (user) {
+                                if (user == _user) return;
+                                FocusScope.of(context).unfocus();
+                                _user = user;
+                                _loadDefaultsForUser(user);
+                              },
+                            ),
+                            const SizedBox(height: 24),
+                            const JournalKicker('Contribution period'),
+                            const SizedBox(height: 10),
+                            LayoutBuilder(
+                              builder: (_, bounds) {
+                                final month = _periodPicker(
+                                  'Month',
+                                  _month,
+                                  ktMonths,
+                                  (value) => setState(() => _month = value),
+                                );
+                                final year = _periodPicker(
+                                  'Year',
+                                  _year,
+                                  _years,
+                                  (value) => setState(() => _year = value),
+                                );
+                                if (bounds.maxWidth <
+                                    MediaQuery.textScalerOf(
+                                      context,
+                                    ).scale(220)) {
+                                  return Column(
+                                    children: [
+                                      month,
+                                      const SizedBox(height: 12),
+                                      year,
+                                    ],
+                                  );
+                                }
+                                return Row(
+                                  children: [
+                                    Flexible(child: month),
+                                    const SizedBox(width: 12),
+                                    Flexible(child: year),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 28),
+                            const JournalKicker('Platform ledger'),
+                            const SizedBox(height: 4),
+                            const JournalHeading('Contributions'),
+                            const SizedBox(height: 12),
+                            const Divider(height: 1),
+                            for (final section in sections)
+                              _buildSection(
+                                section,
+                                initiallyExpanded: section == sections.first,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            _buildSaveBar(),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildGlowEffect() => Container(
-    decoration: const BoxDecoration(
-      gradient: RadialGradient(center: Alignment(-0.8, -0.2), radius: 1.2, colors: [Color(0x153299FF), Colors.transparent]),
-    ),
-  );
+  Widget _periodPicker(
+    String label,
+    String selected,
+    List<String> options,
+    ValueChanged<String> onChanged,
+  ) {
+    return DropdownButtonFormField<String>(
+      key: ValueKey(label),
+      value: selected,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+      items: [
+        for (final option in {...options, selected})
+          DropdownMenuItem(value: option, child: Text(option)),
+      ],
+      onChanged: (value) {
+        if (value != null) onChanged(value);
+      },
+    );
+  }
 
-  AppBar _buildAppBar(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AppBar(
-      backgroundColor: isDark ? const Color(0xFF0B1322) : Colors.white,
-      elevation: 0,
-      toolbarHeight: 70,
-      iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.black87),
-      title: Row(children: [
-        Text('MSI', style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontWeight: FontWeight.w700, fontSize: 18)),
-      ]),
-      actions: [
-        ktHeaderIcon(Icons.bar_chart_rounded, () => Navigator.pushNamed(context, '/report/msi'), context: context),
-        const SizedBox(width: 8),
-        ktHeaderIcon(Icons.home, () => Navigator.pushNamed(context, '/'), context: context),
-        const SizedBox(width: 16),
+  Widget _buildSection(_FieldSpec section, {required bool initiallyExpanded}) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final subtotal = section.fields.fold<double>(
+      0,
+      (sum, f) => sum + _parse(_controllers[f.key]!.text),
+    );
+    return Column(
+      children: [
+        ExpansionTile(
+          key: ValueKey('$_user/${section.title}'),
+          initiallyExpanded: initiallyExpanded,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          leading: CircleAvatar(
+            backgroundColor: scheme.secondaryContainer,
+            foregroundColor: scheme.onSecondaryContainer,
+            child: Icon(section.icon, size: 20),
+          ),
+          title: Text(section.title, style: theme.textTheme.titleMedium),
+          subtitle: Text(
+            '${section.fields.length} investments · ${_fmt(subtotal)}',
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(4, 8, 4, 20),
+          children: [
+            LayoutBuilder(
+              builder: (_, bounds) {
+                final twoColumns =
+                    bounds.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(520);
+                return Wrap(
+                  spacing: 20,
+                  runSpacing: 18,
+                  children: [
+                    for (final field in section.fields)
+                      SizedBox(
+                        width:
+                            twoColumns
+                                ? (bounds.maxWidth - 20) / 2
+                                : bounds.maxWidth,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ExcludeSemantics(
+                              child: Text(
+                                field.label,
+                                style: theme.textTheme.labelLarge,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Semantics(
+                              label: field.label,
+                              child: TextField(
+                                key: ValueKey(field.key),
+                                controller: _controllers[field.key],
+                                readOnly: _loading,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                style: const TextStyle(
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                                decoration: InputDecoration(
+                                  prefixText: '₹ ',
+                                  hintText: '0',
+                                  filled: true,
+                                  fillColor: scheme.surfaceContainerLow,
+                                  border: const OutlineInputBorder(),
+                                ),
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+        const Divider(height: 1),
       ],
     );
   }
 
-
-
-  Widget _buildHeaderConfigCard(bool isMobile) {
-    return Container(
-      padding: EdgeInsets.all(isMobile ? 12 : 20),
-      decoration: _cardDecoration(),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(flex: 3, child: _configItem('User', _buildUserDropdown())),
-          const SizedBox(width: 12),
-          Expanded(flex: 4, child: _configItem('Total Investment', _buildTotalDisplay())),
-        ]),
-        const SizedBox(height: 12),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: _configItem('Month', _buildMonthDropdown(small: true))),
-          const SizedBox(width: 8),
-          Expanded(child: _configItem('Year', _buildYearDropdown(small: true))),
-        ]),
-      ]),
-    );
-  }
-
-  Widget _configItem(String label, Widget child) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(label, style: TextStyle(color: isDark ? Colors.white30 : Colors.black54, fontSize: 11, fontWeight: FontWeight.w700)),
-    const SizedBox(height: 10),
-    child,
-  ]);
-  }
-
-  Widget _buildUserDropdown() { final isDark = Theme.of(context).brightness == Brightness.dark; return _selectorContainer(child: DropdownButtonHideUnderline(child: DropdownButton<String>(
-    value: _user, dropdownColor: isDark ? const Color(0xFF161C2C) : Colors.white, style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 13, fontWeight: FontWeight.w600), isExpanded: true, icon: Icon(Icons.keyboard_arrow_down, size: 16, color: isDark ? Colors.white24 : Colors.black38),
-    items: const [DropdownMenuItem(value: 'Kalyan', child: Text('Kalyan')), DropdownMenuItem(value: 'Layan', child: Text('Layan'))],
-    onChanged: (v) { if (v != null) { setState(() => _user = v); _loadDefaultsForUser(v); } },
-  ))); }
-
-  Widget _buildMonthDropdown({bool small = false}) { final isDark = Theme.of(context).brightness == Brightness.dark; return _selectorContainer(small: small, child: DropdownButtonHideUnderline(child: DropdownButton<String>(
-    value: _month, dropdownColor: isDark ? const Color(0xFF161C2C) : Colors.white, style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: small ? 12 : 13, fontWeight: FontWeight.w600), isExpanded: true, icon: Icon(Icons.keyboard_arrow_down, size: small ? 14 : 16, color: isDark ? Colors.white24 : Colors.black38),
-    items: ktMonths.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-    onChanged: (v) { if (v != null) setState(() => _month = v); },
-  ))); }
-
-  Widget _buildYearDropdown({bool small = false}) { final isDark = Theme.of(context).brightness == Brightness.dark; return _selectorContainer(small: small, child: DropdownButtonHideUnderline(child: DropdownButton<String>(
-    value: _year, dropdownColor: isDark ? const Color(0xFF161C2C) : Colors.white, style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: small ? 12 : 13, fontWeight: FontWeight.w600), isExpanded: true, icon: Icon(Icons.keyboard_arrow_down, size: small ? 14 : 16, color: isDark ? Colors.white24 : Colors.black38),
-    items: _years.map((y) => DropdownMenuItem(value: y, child: Text(y))).toList(),
-    onChanged: (v) { if (v != null) setState(() => _year = v); },
-  ))); }
-
-  Widget _buildTotalDisplay() { final isDark = Theme.of(context).brightness == Brightness.dark; return Container(
-    height: 44, width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 14),
-    decoration: BoxDecoration(color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black12)),
-    alignment: Alignment.centerLeft,
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(_fmt(_total), style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'monospace')),
-    ),
-  ); }
-
-  Widget _selectorContainer({required Widget child, bool small = false}) { final isDark = Theme.of(context).brightness == Brightness.dark; return Container(
-    height: small ? 36 : 44, padding: EdgeInsets.symmetric(horizontal: small ? 8 : 12),
-    decoration: BoxDecoration(color: isDark ? const Color(0xFF161C2C) : Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black12)),
-    child: child,
-  ); }
-
-  Widget _buildSection(_FieldSpec section, double width) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    int crossAxisCount = 3;
-    if (width < 600) {
-      crossAxisCount = 2; // More compact for mobile
-    } else if (width < 1024) {
-      crossAxisCount = 3;
-    } else {
-      crossAxisCount = 4;
-    }
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-        decoration: BoxDecoration(
-          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(section.icon, color: const Color(0xFF3299FF), size: 18),
-            const SizedBox(width: 10),
-            Text(section.title.toUpperCase(),
-                style: TextStyle(
-                    color: isDark ? Colors.white : Colors.black87,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2)),
-          ],
-        ),
-      ),
-      const SizedBox(height: 16),
-      GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            mainAxisExtent: 92 // Increased from 80 to prevent overflow
+  Widget _buildSaveBar() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.primaryContainer,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Monthly total',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _fmt(_total),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: scheme.onPrimaryContainer,
+                            fontFamily: 'Georgia',
+                            fontFamilyFallback: const ['serif'],
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                FilledButton(
+                  onPressed:
+                      _loading
+                          ? null
+                          : () {
+                            FocusScope.of(context).unfocus();
+                            _save();
+                          },
+                  child:
+                      _loading
+                          ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              semanticsLabel: 'Saving entry',
+                            ),
+                          )
+                          : Text(_isEdit ? 'Update' : 'Save'),
+                ),
+              ],
             ),
-        itemCount: section.fields.length,
-        itemBuilder: (context, i) => _buildFundCard(section.fields[i], i),
-      ),
-      const SizedBox(height: 32),
-      Divider(color: isDark ? Colors.white10 : Colors.black12),
-      const SizedBox(height: 32),
-    ]);
-  }
-
-
-  Widget _buildFundCard(_FieldItem fund, int index) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ctrl = _controllers[fund.key]!;
-    final bgColors = [
-      const Color(0xFF0E1321),
-      const Color(0xFF131B2E),
-      const Color(0xFF162038),
-    ];
-    final cardBg = isDark ? bgColors[index % bgColors.length] : Colors.white;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? Colors.white.withValues(alpha: index % 2 == 0 ? 0.06 : 0.14) : Colors.black12)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(fund.label,
-            style: TextStyle(
-                color: isDark ? Colors.white : Colors.black87, fontSize: 11, fontWeight: FontWeight.w700),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis),
-        const Spacer(),
-        Container(
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-              color: isDark ? Colors.black26 : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black12)),
-          child: Row(children: [
-            Text('₹',
-                style: TextStyle(
-                    color: isDark ? Colors.white24 : Colors.black38,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700)),
-            const SizedBox(width: 8),
-            Expanded(
-                child: TextField(
-              controller: ctrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: 'monospace'),
-              onChanged: (v) {
-                setState(() {});
-              },
-              decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero),
-            )),
-          ]),
+          ),
         ),
-      ]),
+      ),
     );
   }
-
-  BoxDecoration _cardDecoration() { final isDark = Theme.of(context).brightness == Brightness.dark; return BoxDecoration(color: isDark ? const Color(0xFF0E1321) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black12)); }
 }
 
 class _FieldSpec {
-  const _FieldSpec({required this.title, required this.icon, required this.fields});
-  final String title; final IconData icon; final List<_FieldItem> fields;
+  const _FieldSpec({
+    required this.title,
+    required this.icon,
+    required this.fields,
+  });
+  final String title;
+  final IconData icon;
+  final List<_FieldItem> fields;
 }
 
 class _FieldItem {
   const _FieldItem(this.key, this.label);
-  final String key; final String label;
-}
-
-class GridPainter extends CustomPainter {
-  GridPainter({this.isDark = true});
-  final bool isDark;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = (isDark ? Colors.white : Colors.black).withValues(alpha: 0.02)..strokeWidth = 0.5;
-    const double step = 20.0;
-    for (double i = 0; i < size.width; i += step) {
-      canvas.drawLine(Offset(i, 0), Offset(i, size.height), paint);
-    }
-    for (double i = 0; i < size.height; i += step) {
-      canvas.drawLine(Offset(0, i), Offset(size.width, i), paint);
-    }
-  }
-  @override bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  final String key;
+  final String label;
 }

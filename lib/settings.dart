@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'core_colors.dart';
+import 'app_appearance.dart';
 
 enum HomeUiMode { portal, smartHome }
 
 class SettingsScreen extends StatefulWidget {
-  final ValueChanged<bool>? onThemeChanged;
+  final void Function(ThemeMode, AppPalette)? onAppearanceChanged;
   final VoidCallback? onSettingsSaved;
 
   const SettingsScreen({
     super.key,
-    this.onThemeChanged,
+    this.onAppearanceChanged,
     this.onSettingsSaved,
   });
 
@@ -23,7 +23,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _loading = true;
 
   String _language = 'en';
-  bool _darkMode = false;
+  ThemeMode _themeMode = ThemeMode.system;
+  AppPalette _palette = AppPalette.indigo;
   bool _notificationsEnabled = false;
   String _notificationStyle = 'toast';
 
@@ -67,7 +68,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     setState(() {
       _language = prefs.getString('language') ?? 'en';
-      _darkMode = prefs.getBool('darkMode') ?? false;
+      _themeMode = readThemeMode(prefs);
+      _palette = AppPalette.read(prefs);
       _notificationsEnabled = prefs.getBool('notificationsEnabled') ?? false;
       _notificationStyle = prefs.getString('notificationStyle') ?? 'toast';
       _uiMode = resolvedMode;
@@ -94,6 +96,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   int _denominationsUiType = 0;
+
+  Future<void> _setAppearance({ThemeMode? mode, AppPalette? palette}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = mode != null
+        ? await saveThemeMode(prefs, mode)
+        : await prefs.setString(AppPalette.preferenceKey, palette!.name);
+    if (!mounted) return;
+    if (!saved) {
+      _showSnack('Appearance could not be saved.');
+      return;
+    }
+    setState(() {
+      _themeMode = readThemeMode(prefs);
+      _palette = AppPalette.read(prefs);
+    });
+    widget.onAppearanceChanged?.call(_themeMode, _palette);
+  }
 
   Future<void> _saveInt(String key, int value) async {
     final prefs = await SharedPreferences.getInstance();
@@ -232,6 +251,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 14),
             _buildSection(
               context,
+              title: 'Appearance',
+              children: [
+                Text('Display mode', style: theme.textTheme.labelLarge),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (mode, label, icon) in const [
+                      (ThemeMode.system, 'System', Icons.brightness_auto_outlined),
+                      (ThemeMode.light, 'Light', Icons.light_mode_outlined),
+                      (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
+                    ])
+                      ChoiceChip(
+                        avatar: Icon(icon, size: 18),
+                        label: Text(label),
+                        selected: _themeMode == mode,
+                        onSelected: (select) {
+                          if (select) _setAppearance(mode: mode);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text('Color palette', style: theme.textTheme.labelLarge),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final palette in AppPalette.values)
+                      ChoiceChip(
+                        avatar: CircleAvatar(backgroundColor: palette.seed),
+                        label: Text(palette.label),
+                        selected: _palette == palette,
+                        onSelected: (select) {
+                          if (select) _setAppearance(palette: palette);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            _buildSection(
+              context,
               title: 'General',
               children: [
                 _buildRow(
@@ -247,17 +307,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (value == null) return;
                       setState(() => _language = value);
                       _saveString('language', value);
-                    },
-                  ),
-                ),
-                _buildRow(
-                  label: 'Dark Mode',
-                  trailing: Switch.adaptive(
-                    value: _darkMode,
-                    onChanged: (value) {
-                      setState(() => _darkMode = value);
-                      _saveBool('darkMode', value);
-                      widget.onThemeChanged?.call(value);
                     },
                   ),
                 ),

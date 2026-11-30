@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ktppsflutter/app_appearance.dart';
+import 'package:ktppsflutter/main.dart';
 import 'package:ktppsflutter/msi/msi_report_screen.dart';
 import 'package:ktppsflutter/msi/msi_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Fixture extends MsiService {
   int reads = 0;
@@ -40,13 +43,90 @@ class _Fixture extends MsiService {
 }
 
 Future<void> _tap(WidgetTester t, Finder finder) async {
-  await t.ensureVisible(finder);
+  if (finder.hitTestable().evaluate().isEmpty) {
+    await t.ensureVisible(finder);
+    await t.pumpAndSettle();
+  }
   await t.tap(finder);
   await t.pumpAndSettle();
   expect(t.takeException(), isNull);
 }
 
 void main() {
+  testWidgets('settings recolor an open journal and restore on next launch', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({'darkMode': true});
+    t.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+    final service = _Fixture();
+
+    Future<void> launchJournal() async {
+      await t.pumpWidget(const KTAppsApp());
+      await t.pump();
+      t
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => MsiReportScreen(service: service),
+            ),
+          );
+      await t.pumpAndSettle();
+    }
+
+    ColorScheme schemeAt(Finder finder) =>
+        Theme.of(t.element(finder)).colorScheme;
+    void expectJournal(AppPalette palette, Brightness brightness) {
+      final expected = palette.theme(brightness).colorScheme;
+      expect(schemeAt(find.text('Investment journal')), expected);
+      expect(
+        t.widget<Text>(find.text('Investment journal')).style?.color,
+        expected.onSurface,
+      );
+    }
+
+    await launchJournal();
+    expectJournal(AppPalette.indigo, Brightness.dark);
+    await _tap(t, find.byTooltip('Previous month'));
+    await _tap(t, find.byTooltip('Appearance settings'));
+    await _tap(t, find.widgetWithText(ChoiceChip, 'Ocean'));
+    await _tap(t, find.widgetWithText(ChoiceChip, 'Light'));
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expectJournal(AppPalette.ocean, Brightness.light);
+    expect(find.text('Jan 2024'), findsOneWidget);
+    expect(service.reads, 1);
+    final primary =
+        AppPalette.ocean.theme(Brightness.light).colorScheme.primary;
+    expect(
+      find.byWidgetPredicate((w) => w is ColoredBox && w.color == primary),
+      findsWidgets,
+    );
+
+    await t.pumpWidget(const SizedBox.shrink());
+    await launchJournal();
+    expectJournal(AppPalette.ocean, Brightness.light);
+    await _tap(t, find.byTooltip('Appearance settings'));
+    await _tap(t, find.widgetWithText(ChoiceChip, 'System'));
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await _tap(t, find.text('History'));
+    await _tap(t, find.text('Compare entries'));
+    t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await t.pumpAndSettle();
+    expect(
+      schemeAt(find.byType(DataTable)),
+      AppPalette.ocean.theme(Brightness.dark).colorScheme,
+    );
+    await _tap(t, find.text('Close'));
+    expectJournal(AppPalette.ocean, Brightness.dark);
+    expect(
+      (await SharedPreferences.getInstance()).containsKey('darkMode'),
+      isFalse,
+    );
+    expect(service.reads, 2);
+  });
+
   testWidgets(
     'monthly statements, summary and archive use the same report rows',
     (t) async {
@@ -131,9 +211,10 @@ void main() {
           theme: ThemeData.dark(useMaterial3: true),
           builder:
               (context, child) => MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: TextScaler.linear(1.6)),
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(1.6),
+                  disableAnimations: true,
+                ),
                 child: child!,
               ),
           home: MsiReportScreen(service: service),

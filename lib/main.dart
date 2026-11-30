@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_appearance.dart';
 import 'core_constants.dart';
 import 'core_utils.dart';
 import 'cashew/cashew_import_screen.dart';
@@ -90,7 +91,8 @@ class KTAppsApp extends StatefulWidget {
 }
 
 class _KTAppsAppState extends State<KTAppsApp> {
-  ThemeMode _themeMode = ThemeMode.light;
+  ThemeMode _themeMode = ThemeMode.system;
+  AppPalette _palette = AppPalette.indigo;
   WheelLayoutType _selectedLayout = WheelLayoutType.smartHomeUI;
   bool _pinEnabled = false;
   String _appPin = '1234';
@@ -105,8 +107,6 @@ class _KTAppsAppState extends State<KTAppsApp> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    final hasDarkKey = prefs.containsKey('darkMode');
-    final darkMode = prefs.getBool('darkMode') ?? true;
     final usePortal = prefs.getBool('usePortalUI') ?? false;
     final pinEnabled = prefs.getBool('pinEnabled') ?? false;
     final pin = prefs.getString('appPin') ?? '1234';
@@ -117,7 +117,8 @@ class _KTAppsAppState extends State<KTAppsApp> {
 
     if (!mounted) return;
     setState(() {
-      _themeMode = !hasDarkKey ? ThemeMode.system : (darkMode ? ThemeMode.dark : ThemeMode.light);
+      _themeMode = readThemeMode(prefs);
+      _palette = AppPalette.read(prefs);
       _selectedLayout = layout;
       _pinEnabled = pinEnabled;
       _appPin = pin;
@@ -128,10 +129,11 @@ class _KTAppsAppState extends State<KTAppsApp> {
 
   Future<void> _toggleTheme(bool isDark) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('darkMode', isDark);
+    final mode = isDark ? ThemeMode.dark : ThemeMode.light;
+    await saveThemeMode(prefs, mode);
     if (!mounted) return;
     setState(() {
-      _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
+      _themeMode = mode;
     });
   }
 
@@ -157,28 +159,8 @@ class _KTAppsAppState extends State<KTAppsApp> {
       title: KtStrings.appName,
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
-      theme: ThemeData(
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: ktLightScaffoldBg,
-        colorScheme: const ColorScheme.light(
-          surface: ktWhite80,
-          primary: ktPrimary,
-          onSurface: ktDarkText,
-          secondary: ktGray700,
-        ),
-        fontFamily: 'Plus Jakarta Sans',
-      ),
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: ktBgDark,
-        colorScheme: const ColorScheme.dark(
-          surface: ktDarkSurface,
-          primary: ktPrimary,
-          onSurface: ktWhite,
-          secondary: ktGray400,
-        ),
-        fontFamily: 'Plus Jakarta Sans',
-      ),
+      theme: _palette.theme(Brightness.light),
+      darkTheme: _palette.theme(Brightness.dark),
       routes: {
         '/cashew': (_) => const CashewScreen(),
         '/cashew/import': (_) => const CashewImportScreen(),
@@ -214,7 +196,10 @@ class _KTAppsAppState extends State<KTAppsApp> {
         '/reports': (_) => const ReportsDashboard(),
         '/settings':
             (_) => SettingsScreen(
-              onThemeChanged: _toggleTheme,
+              onAppearanceChanged: (mode, palette) => setState(() {
+                _themeMode = mode;
+                _palette = palette;
+              }),
               onSettingsSaved: _loadSettings,
             ),
         '/report/milk': (_) => const MilkReportScreen(),
@@ -232,11 +217,11 @@ class _KTAppsAppState extends State<KTAppsApp> {
         '/report/credit_card_emi': (_) => const EmiScreen(report: true),
         '/report/emi': (_) => const EmiScreen(report: true),
       },
-      home: _buildHome(),
+      home: Builder(builder: _buildHome),
     );
   }
 
-  Widget _buildHome() {
+  Widget _buildHome(BuildContext context) {
     if (!_isReady) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -254,7 +239,7 @@ class _KTAppsAppState extends State<KTAppsApp> {
 
     return MainHomeScreen(
       selectedLayout: _selectedLayout,
-      isDarkMode: _themeMode == ThemeMode.dark,
+      isDarkMode: Theme.of(context).brightness == Brightness.dark,
       onToggleTheme: _toggleTheme,
       onChangeLayout: _changeLayout,
     );

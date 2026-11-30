@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../core_constants.dart';
+import 'msi_journal_header.dart';
 import 'msi_service.dart';
 
 part 'msi_journal_widgets.dart';
@@ -112,7 +113,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
   };
 
   static const _platformsKalyan = {
-    'coin': _Platform('Zerodha Coin', Icons.currency_rupee, Color(0xFF3B82F6), [
+    'coin': _Platform('Zerodha Coin', Icons.currency_rupee, 0, [
       'coin_quantum_liquid',
       'coin_navi_nifty',
       'coin_invesco_small',
@@ -121,19 +122,19 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       'coin_dsp_nifty',
       'coin_edelweiss_bond',
     ]),
-    'groww': _Platform('Groww', Icons.eco, Color(0xFF10B981), [
+    'groww': _Platform('Groww', Icons.eco, 90, [
       'coin_canara_small',
       'coin_quant_small',
       'coin_birla_psu',
       'coin_power_grid',
     ]),
-    'govt': _Platform(
-      'Govt. Schemes',
-      Icons.account_balance,
-      Color(0xFFF59E0B),
-      ['ppf_account', 'ssa_account', 'nps_tier1', 'nps_tier2'],
-    ),
-    'nj': _Platform('NJ Wealth', Icons.work, Color(0xFFEF4444), [
+    'govt': _Platform('Govt. Schemes', Icons.account_balance, 180, [
+      'ppf_account',
+      'ssa_account',
+      'nps_tier1',
+      'nps_tier2',
+    ]),
+    'nj': _Platform('NJ Wealth', Icons.work, 270, [
       'nj_dsp_midcap',
       'nj_axis_midcap',
       'nj_invesco_midcap',
@@ -143,7 +144,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
   };
 
   static const _platformsLayan = {
-    'indmoney': _Platform('INDMoney', Icons.show_chart, Color(0xFF8B5CF6), [
+    'indmoney': _Platform('INDMoney', Icons.show_chart, 45, [
       'ind_jio_flexi',
       'ind_bandhan_small',
       'ind_ntpc_green',
@@ -331,6 +332,9 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
 
   void _showToast(String message, {bool isError = false}) {
     if (!mounted) return;
+    final scheme = Theme.of(context).colorScheme;
+    final foreground =
+        isError ? scheme.onErrorContainer : scheme.onInverseSurface;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -338,15 +342,15 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
           children: [
             Icon(
               isError ? Icons.error_outline : Icons.check_circle_outline,
-              color: Colors.white,
+              color: foreground,
               size: 20,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: foreground,
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
@@ -354,7 +358,8 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
             ),
           ],
         ),
-        backgroundColor: isError ? ktRose : ktEmerald,
+        backgroundColor:
+            isError ? scheme.errorContainer : scheme.inverseSurface,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -486,106 +491,105 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xff355e4d),
-      brightness: dark ? Brightness.dark : Brightness.light,
-    ).copyWith(
-      surface: dark ? const Color(0xff19211e) : const Color(0xfffaf8f1),
-      onSurface: dark ? const Color(0xffebece0) : const Color(0xff20362d),
-      tertiary: dark ? const Color(0xffedb296) : const Color(0xff914a32),
-    );
-    return Theme(
-      data: ThemeData.from(colorScheme: scheme, useMaterial3: true),
-      child: Builder(
-        builder:
-            (journalContext) => LayoutBuilder(
-              builder:
-                  (journalContext, pageConstraints) => Scaffold(
-                    backgroundColor: scheme.surface,
-                    appBar: AppBar(
-                      centerTitle: false,
-                      title: const Text(
-                        'MSI Reports',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      actions: [
-                        if (pageConstraints.maxWidth < 600)
-                          PopupMenuButton<_JournalAction>(
-                            tooltip: 'Report actions',
-                            onSelected: (action) {
-                              switch (action) {
-                                case _JournalAction.refresh:
-                                  _fetch();
-                                case _JournalAction.add:
-                                  _addEntry();
-                                case _JournalAction.home:
-                                  Navigator.pushNamed(context, '/');
-                              }
-                            },
-                            itemBuilder:
-                                (_) => const [
-                                  PopupMenuItem(
-                                    value: _JournalAction.refresh,
-                                    child: ListTile(
-                                      leading: Icon(Icons.refresh_rounded),
-                                      title: Text('Refresh report'),
-                                    ),
-                                  ),
-                                  PopupMenuItem(
-                                    value: _JournalAction.add,
-                                    child: ListTile(
-                                      leading: Icon(Icons.add_rounded),
-                                      title: Text('Add investment'),
-                                    ),
-                                  ),
-                                  PopupMenuItem(
-                                    value: _JournalAction.home,
-                                    child: ListTile(
-                                      leading: Icon(Icons.home_outlined),
-                                      title: Text('Home'),
-                                    ),
-                                  ),
-                                ],
-                          )
-                        else ...[
-                          IconButton(
-                            tooltip: 'Refresh report',
-                            onPressed: _loading ? null : _fetch,
-                            icon: const Icon(Icons.refresh_rounded),
+    return LayoutBuilder(
+      builder:
+          (journalContext, pageConstraints) => Scaffold(
+            appBar: AppBar(
+              centerTitle: false,
+              title: const Text(
+                'MSI Reports',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                if (pageConstraints.maxWidth < 600)
+                  PopupMenuButton<_JournalAction>(
+                    tooltip: 'Report actions',
+                    onSelected: (action) {
+                      switch (action) {
+                        case _JournalAction.refresh:
+                          _fetch();
+                        case _JournalAction.add:
+                          _addEntry();
+                        case _JournalAction.appearance:
+                          Navigator.pushNamed(context, '/settings');
+                        case _JournalAction.home:
+                          Navigator.pushNamed(context, '/');
+                      }
+                    },
+                    itemBuilder:
+                        (_) => const [
+                          PopupMenuItem(
+                            value: _JournalAction.refresh,
+                            child: ListTile(
+                              leading: Icon(Icons.refresh_rounded),
+                              title: Text('Refresh report'),
+                            ),
                           ),
-                          IconButton(
-                            tooltip: 'Add investment',
-                            onPressed: _addEntry,
-                            icon: const Icon(Icons.add_rounded),
+                          PopupMenuItem(
+                            value: _JournalAction.add,
+                            child: ListTile(
+                              leading: Icon(Icons.add_rounded),
+                              title: Text('Add investment'),
+                            ),
                           ),
-                          IconButton(
-                            tooltip: 'Home',
-                            onPressed: () => Navigator.pushNamed(context, '/'),
-                            icon: const Icon(Icons.home_outlined),
+                          PopupMenuItem(
+                            value: _JournalAction.appearance,
+                            child: ListTile(
+                              leading: Icon(Icons.palette_outlined),
+                              title: Text('Appearance settings'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _JournalAction.home,
+                            child: ListTile(
+                              leading: Icon(Icons.home_outlined),
+                              title: Text('Home'),
+                            ),
                           ),
                         ],
-                      ],
-                    ),
-                    body: SafeArea(
-                      top: false,
-                      child:
-                          _loading
-                              ? const Center(
-                                child: CircularProgressIndicator(
-                                  semanticsLabel: 'Loading journal',
-                                ),
-                              )
-                              : _journal(journalContext),
-                    ),
+                  )
+                else ...[
+                  IconButton(
+                    tooltip: 'Refresh report',
+                    onPressed: _loading ? null : _fetch,
+                    icon: const Icon(Icons.refresh_rounded),
                   ),
+                  IconButton(
+                    tooltip: 'Add investment',
+                    onPressed: _addEntry,
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Appearance settings',
+                    onPressed: () => Navigator.pushNamed(context, '/settings'),
+                    icon: const Icon(Icons.palette_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Home',
+                    onPressed: () => Navigator.pushNamed(context, '/'),
+                    icon: const Icon(Icons.home_outlined),
+                  ),
+                ],
+              ],
             ),
-      ),
+            body: SafeArea(
+              top: false,
+              child:
+                  _loading
+                      ? const Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: 'Loading journal',
+                        ),
+                      )
+                      : _journal(journalContext),
+            ),
+          ),
     );
   }
 
   Widget _journal(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final rows = _userRows();
     final month = _monthIndex < 0 ? null : _rows[_monthIndex];
     final index = month == null ? -1 : rows.indexOf(month);
@@ -605,7 +609,8 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     }
 
     final summary = _JournalMargin(
-      total: _showTotal ? _currency(total) : '••••',
+      totalAmount: total,
+      currency: (amount) => _currency(amount),
       market: _showTotal ? _currency(other) : '••••',
       government: _showTotal ? _currency(government) : '••••',
       visible: _showTotal,
@@ -617,6 +622,183 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
               ? _period(rows.first)
               : '${_period(rows.first)} – ${_period(rows.last)}',
     );
+    final contentKey =
+        _loadFailed && rows.isEmpty
+            ? 'error/$_user'
+            : rows.isEmpty
+            ? 'empty/$_user'
+            : '$_user/$_tab/${_tab == 0 ? _period(month!) : _historyYear ?? "all"}';
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final motionDuration =
+        disableAnimations ? Duration.zero : const Duration(milliseconds: 320);
+    final content =
+        _loadFailed && rows.isEmpty
+            ? _JournalNotice(
+              title: 'Journal unavailable',
+              message: 'The report could not be loaded.',
+              action: 'Try again',
+              onPressed: _fetch,
+            )
+            : rows.isEmpty
+            ? _JournalNotice(
+              title: 'No entries yet',
+              message: 'There are no recorded contributions for $_user.',
+              action: 'Add investment',
+              onPressed: _addEntry,
+            )
+            : _tab == 2
+            ? _historyIndex(context)
+            : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                JournalKicker(
+                  _tab == 0 ? 'Monthly statement' : 'Cumulative statement',
+                ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  children: [
+                    JournalHeading(
+                      _tab == 0 ? _period(month!) : 'All contributions',
+                    ),
+                    if (_tab == 0)
+                      Wrap(
+                        spacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          IconButton.outlined(
+                            tooltip: 'Previous month',
+                            onPressed:
+                                index <= 0
+                                    ? null
+                                    : () => setState(
+                                      () =>
+                                          _monthIndex = _rows.indexOf(
+                                            rows[index - 1],
+                                          ),
+                                    ),
+                            icon: const Icon(Icons.chevron_left),
+                          ),
+                          if (rows.length > 1)
+                            PopupMenuButton<int>(
+                              tooltip: 'Choose month',
+                              onSelected:
+                                  (rowIndex) =>
+                                      setState(() => _monthIndex = rowIndex),
+                              itemBuilder:
+                                  (_) => [
+                                    for (final row in rows)
+                                      PopupMenuItem<int>(
+                                        value: _rows.indexOf(row),
+                                        child: Text(_period(row)),
+                                      ),
+                                  ],
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.calendar_month_outlined,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Browse',
+                                      style:
+                                          Theme.of(
+                                            context,
+                                          ).textTheme.labelLarge,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          IconButton.outlined(
+                            tooltip: 'Next month',
+                            onPressed:
+                                index < 0 || index == rows.length - 1
+                                    ? null
+                                    : () => setState(
+                                      () =>
+                                          _monthIndex = _rows.indexOf(
+                                            rows[index + 1],
+                                          ),
+                                    ),
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_tab == 0)
+                  _AmountLine(
+                    'Contributed this month',
+                    _currency(_rowTotal(month!)),
+                  )
+                else
+                  Text(
+                    'Across ${rows.length} recorded ${rows.length == 1 ? "month" : "months"}',
+                  ),
+                const SizedBox(height: 16),
+                _ContributionMix(
+                  values: [
+                    for (final entry in _activePlatforms.entries)
+                      MapEntry(
+                        entry.value.name,
+                        _rowTotal(
+                          _tab == 0 ? month! : allTime,
+                          category: entry.key,
+                        ),
+                      ),
+                  ],
+                  colors: [
+                    for (final entry in _activePlatforms.entries)
+                      entry.value.tint(scheme),
+                  ],
+                  currency: _currency,
+                ),
+                const SizedBox(height: 24),
+                const JournalKicker('Platform ledger'),
+                const Divider(),
+                for (final entry in _activePlatforms.entries)
+                  _platformLine(
+                    entry.key,
+                    _tab == 0 ? month! : allTime,
+                    scheme,
+                  ),
+              ],
+            );
+    final animatedContent =
+        disableAnimations
+            ? content
+            : AnimatedSize(
+              duration: motionDuration,
+              curve: Curves.easeInOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: motionDuration,
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder:
+                    (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, .035),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                child: KeyedSubtree(key: ValueKey(contentKey), child: content),
+              ),
+            );
     final statement = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -635,127 +817,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        if (_loadFailed && rows.isEmpty)
-          _JournalNotice(
-            title: 'Journal unavailable',
-            message: 'The report could not be loaded.',
-            action: 'Try again',
-            onPressed: _fetch,
-          )
-        else if (rows.isEmpty)
-          _JournalNotice(
-            title: 'No entries yet',
-            message: 'There are no recorded contributions for $_user.',
-            action: 'Add investment',
-            onPressed: _addEntry,
-          )
-        else if (_tab == 2)
-          _historyIndex(context)
-        else ...[
-          _Kicker(_tab == 0 ? 'Monthly statement' : 'Cumulative statement'),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            children: [
-              _Heading(_tab == 0 ? _period(month!) : 'All contributions'),
-              if (_tab == 0)
-                Wrap(
-                  spacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    IconButton.outlined(
-                      tooltip: 'Previous month',
-                      onPressed:
-                          index <= 0
-                              ? null
-                              : () => setState(
-                                () =>
-                                    _monthIndex = _rows.indexOf(
-                                      rows[index - 1],
-                                    ),
-                              ),
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    if (rows.length > 1)
-                      PopupMenuButton<int>(
-                        tooltip: 'Choose month',
-                        onSelected:
-                            (rowIndex) =>
-                                setState(() => _monthIndex = rowIndex),
-                        itemBuilder:
-                            (_) => [
-                              for (final row in rows)
-                                PopupMenuItem<int>(
-                                  value: _rows.indexOf(row),
-                                  child: Text(_period(row)),
-                                ),
-                            ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.calendar_month_outlined,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Browse',
-                                style: Theme.of(context).textTheme.labelLarge,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    IconButton.outlined(
-                      tooltip: 'Next month',
-                      onPressed:
-                          index < 0 || index == rows.length - 1
-                              ? null
-                              : () => setState(
-                                () =>
-                                    _monthIndex = _rows.indexOf(
-                                      rows[index + 1],
-                                    ),
-                              ),
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (_tab == 0)
-            _AmountLine('Contributed this month', _currency(_rowTotal(month!)))
-          else
-            Text(
-              'Across ${rows.length} recorded ${rows.length == 1 ? "month" : "months"}',
-            ),
-          const SizedBox(height: 16),
-          _ContributionMix(
-            values: [
-              for (final entry in _activePlatforms.entries)
-                MapEntry(
-                  entry.value.name,
-                  _rowTotal(_tab == 0 ? month! : allTime, category: entry.key),
-                ),
-            ],
-            colors: [
-              for (final entry in _activePlatforms.entries) entry.value.color,
-            ],
-            currency: _currency,
-          ),
-          const SizedBox(height: 24),
-          const _Kicker('Platform ledger'),
-          const Divider(),
-          for (final entry in _activePlatforms.entries)
-            _platformLine(entry.key, _tab == 0 ? month! : allTime),
-        ],
+        animatedContent,
       ],
     );
 
@@ -773,14 +835,32 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Masthead(
-                  user: _user,
-                  onUser:
-                      (user) => setState(() {
-                        _user = user;
-                        _historyYear = null;
-                        _updateMonthIndex();
-                      }),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration:
+                      MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 520),
+                  curve: Curves.easeOutCubic,
+                  builder:
+                      (context, progress, child) => Opacity(
+                        opacity: progress,
+                        child: Transform.translate(
+                          offset: Offset(0, (1 - progress) * 10),
+                          child: child,
+                        ),
+                      ),
+                  child: JournalMasthead(
+                    title: 'Investment journal',
+                    description: 'A considered view of your contributions.',
+                    user: _user,
+                    onUser:
+                        (user) => setState(() {
+                          _user = user;
+                          _historyYear = null;
+                          _updateMonthIndex();
+                        }),
+                  ),
                 ),
                 const SizedBox(height: 24),
                 LayoutBuilder(
@@ -817,12 +897,18 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
 
   String _period(Map<String, dynamic> row) => "${row['month']} ${row['year']}";
 
-  Widget _platformLine(String key, Map<String, dynamic> data) {
+  Widget _platformLine(
+    String key,
+    Map<String, dynamic> data,
+    ColorScheme scheme,
+  ) {
     final platform = _activePlatforms[key]!;
+    final tint = platform.tint(scheme);
     final total = _rowTotal(data, category: key);
     return _PlatformLine(
       key: PageStorageKey('$_user/$key'),
       platform: platform,
+      tint: tint,
       total: _currency(total),
       funds: [
         for (final field in platform.fields)
@@ -830,7 +916,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
             _label(field),
             _num(data[field]),
             total,
-            platform.color,
+            tint,
             _currency,
           ),
       ],
@@ -851,7 +937,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       children: [
         Row(
           children: [
-            const Expanded(child: _Kicker('Newest first')),
+            const Expanded(child: JournalKicker('Newest first')),
             Text(
               '${visibleRows.length} ${visibleRows.length == 1 ? "entry" : "entries"}',
               style: Theme.of(context).textTheme.labelMedium,
@@ -862,7 +948,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const _Heading('Entry archive'),
+            const JournalHeading('Entry archive'),
             TextButton.icon(
               icon: const Icon(Icons.table_chart_outlined),
               label: const Text('Compare entries'),
@@ -897,35 +983,54 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
           if (i == 0 || visibleRows[i]['year'] != visibleRows[i - 1]['year'])
             Padding(
               padding: const EdgeInsets.only(top: 18),
-              child: _Kicker('${visibleRows[i]['year']}'),
+              child: JournalKicker('${visibleRows[i]['year']}'),
             ),
           const Divider(height: 1),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            minLeadingWidth: 42,
-            leading: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                shape: BoxShape.circle,
+          TweenAnimationBuilder<double>(
+            key: ValueKey('$_user/${_period(visibleRows[i])}'),
+            tween: Tween(begin: 0, end: 1),
+            duration:
+                MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : Duration(
+                      milliseconds: 260 + (i.clamp(0, 7) * 35).toInt(),
+                    ),
+            curve: Curves.easeOutCubic,
+            builder:
+                (context, progress, child) => Opacity(
+                  opacity: progress,
+                  child: Transform.translate(
+                    offset: Offset(0, (1 - progress) * 8),
+                    child: child,
+                  ),
+                ),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              minLeadingWidth: 42,
+              leading: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.savings_outlined,
+                  size: 19,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
               ),
-              child: Icon(
-                Icons.savings_outlined,
-                size: 19,
-                color: Theme.of(context).colorScheme.primary,
+              title: Text(_period(visibleRows[i])),
+              subtitle: Text(
+                _currency(_rowTotal(visibleRows[i])),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
+              trailing: const Icon(Icons.arrow_forward_rounded),
+              onTap: () => _openEntry(context, visibleRows[i]),
             ),
-            title: Text(_period(visibleRows[i])),
-            subtitle: Text(
-              _currency(_rowTotal(visibleRows[i])),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            trailing: const Icon(Icons.arrow_forward_rounded),
-            onTap: () => _openEntry(context, visibleRows[i]),
           ),
         ],
         const Divider(height: 1),
@@ -950,8 +1055,8 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Kicker('$_user / Journal entry'),
-                  _Heading(_period(row)),
+                  JournalKicker('$_user / Journal entry'),
+                  JournalHeading(_period(row)),
                   const SizedBox(height: 12),
                   _AmountLine('Total contributed', _currency(_rowTotal(row))),
                   for (final entry in _activePlatforms.entries)
@@ -1049,11 +1154,22 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
 }
 
 class _Platform {
-  const _Platform(this.name, this.icon, this.color, this.fields);
+  const _Platform(this.name, this.icon, this.hueOffset, this.fields);
   final String name;
   final IconData icon;
-  final Color color;
+  final double hueOffset;
   final List<String> fields;
+
+  Color tint(ColorScheme scheme) {
+    if (hueOffset == 0) return scheme.primary;
+    final hue = HSLColor.fromColor(scheme.primary).hue;
+    return HSLColor.fromAHSL(
+      1,
+      (hue + hueOffset) % 360,
+      .55,
+      scheme.brightness == Brightness.dark ? .72 : .34,
+    ).toColor();
+  }
 }
 
-enum _JournalAction { refresh, add, home }
+enum _JournalAction { refresh, add, appearance, home }
