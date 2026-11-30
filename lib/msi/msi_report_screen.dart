@@ -17,17 +17,61 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
   late final _service = widget.service ?? MsiService();
 
   static const _aliases = {
-    'coin_quantum_liquid': ['coin_quantum_liquid', 'quantum_liquid', 'Quantum Liquid Debt Fund Max -10%'],
-    'coin_navi_nifty': ['coin_navi_nifty', 'navi_nifty', 'Navi Nifty 50 Index Funds'],
-    'coin_invesco_small': ['coin_invesco_small', 'invesco_small', 'Invesco India Small Cap Fund'],
-    'coin_axis_nifty': ['coin_axis_nifty', 'axis_nifty', 'Axis Nifty 100 Index Fund'],
-    'coin_birla_nifty': ['coin_birla_nifty', 'birla_nifty', 'Aditya Birla Sun Life Nifty 50 Index'],
-    'coin_dsp_nifty': ['coin_dsp_nifty', 'dsp_nifty', 'DSP Nifty 50 Index Fund'],
-    'coin_edelweiss_bond': ['coin_edelweiss_bond', 'edelweiss_bond', 'EdelWeiss Bharat Bond FOF - Apr 2031'],
-    'coin_canara_small': ['coin_canara_small', 'canara_small', 'Canara Robeco Small Cap Fund Direct'],
-    'coin_quant_small': ['coin_quant_small', 'quant_small', 'Quant Small Cap Fund Direct Plan[Lum-sum]'],
-    'coin_birla_psu': ['coin_birla_psu', 'birla_psu', 'Aditya Birla Sun Life PSU Equity Direct[Lum-sum]'],
-    'coin_power_grid': ['coin_power_grid', 'power_grid', 'Power Grid Corp(Stock)'],
+    'coin_quantum_liquid': [
+      'coin_quantum_liquid',
+      'quantum_liquid',
+      'Quantum Liquid Debt Fund Max -10%',
+    ],
+    'coin_navi_nifty': [
+      'coin_navi_nifty',
+      'navi_nifty',
+      'Navi Nifty 50 Index Funds',
+    ],
+    'coin_invesco_small': [
+      'coin_invesco_small',
+      'invesco_small',
+      'Invesco India Small Cap Fund',
+    ],
+    'coin_axis_nifty': [
+      'coin_axis_nifty',
+      'axis_nifty',
+      'Axis Nifty 100 Index Fund',
+    ],
+    'coin_birla_nifty': [
+      'coin_birla_nifty',
+      'birla_nifty',
+      'Aditya Birla Sun Life Nifty 50 Index',
+    ],
+    'coin_dsp_nifty': [
+      'coin_dsp_nifty',
+      'dsp_nifty',
+      'DSP Nifty 50 Index Fund',
+    ],
+    'coin_edelweiss_bond': [
+      'coin_edelweiss_bond',
+      'edelweiss_bond',
+      'EdelWeiss Bharat Bond FOF - Apr 2031',
+    ],
+    'coin_canara_small': [
+      'coin_canara_small',
+      'canara_small',
+      'Canara Robeco Small Cap Fund Direct',
+    ],
+    'coin_quant_small': [
+      'coin_quant_small',
+      'quant_small',
+      'Quant Small Cap Fund Direct Plan[Lum-sum]',
+    ],
+    'coin_birla_psu': [
+      'coin_birla_psu',
+      'birla_psu',
+      'Aditya Birla Sun Life PSU Equity Direct[Lum-sum]',
+    ],
+    'coin_power_grid': [
+      'coin_power_grid',
+      'power_grid',
+      'Power Grid Corp(Stock)',
+    ],
     'ppf_account': ['ppf_account', 'ppf', 'PPF'],
     'ssa_account': ['ssa_account', 'ssa', 'Sukanya Samriddhi Account (SSA)'],
     'nps_tier1': ['nps_tier1', 'NPS TIER1', 'NPS Tier - 1'],
@@ -35,22 +79,75 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     'ind_jio_flexi': ['ind_jio_flexi', 'JioBlackRock Flexi Cap Fund'],
     'ind_bandhan_small': ['ind_bandhan_small', 'Bandhan Small Cap Fund'],
     'ind_ntpc_green': ['ind_ntpc_green', 'NTPC Green Stock'],
-    'nj_dsp_midcap': ['nj_dsp_midcap', 'Dsp Midcap', 'DSP India Midcap', 'DSP Midcap Fund'],
-    'nj_axis_midcap': ['nj_axis_midcap', 'Axis Midcap', 'Axis India Midcap', 'Axis Midcap Fund'],
-    'nj_invesco_midcap': ['nj_invesco_midcap', 'Invesco Midcap', 'Invesco India Midcap Fund', 'Invesco'],
-    'nj_kotak_emerging': ['nj_kotak_emerging', 'Kotak Emerging', 'Kotak Emerging Equity', 'Kotak'],
-    'nj_nippon_growth': ['nj_nippon_growth', 'Nippon Growth', 'Nippon India Growth Fund', 'Nippon'],
+    'nj_dsp_midcap': [
+      'nj_dsp_midcap',
+      'Dsp Midcap',
+      'DSP India Midcap',
+      'DSP Midcap Fund',
+    ],
+    'nj_axis_midcap': [
+      'nj_axis_midcap',
+      'Axis Midcap',
+      'Axis India Midcap',
+      'Axis Midcap Fund',
+    ],
+    'nj_invesco_midcap': [
+      'nj_invesco_midcap',
+      'Invesco Midcap',
+      'Invesco India Midcap Fund',
+      'Invesco',
+    ],
+    'nj_kotak_emerging': [
+      'nj_kotak_emerging',
+      'Kotak Emerging',
+      'Kotak Emerging Equity',
+      'Kotak',
+    ],
+    'nj_nippon_growth': [
+      'nj_nippon_growth',
+      'Nippon Growth',
+      'Nippon India Growth Fund',
+      'Nippon',
+    ],
   };
 
   static const _platformsKalyan = {
-    'coin': _Platform('Zerodha Coin', Icons.currency_rupee, Color(0xFF3B82F6), ['coin_quantum_liquid', 'coin_navi_nifty', 'coin_invesco_small', 'coin_axis_nifty', 'coin_birla_nifty', 'coin_dsp_nifty', 'coin_edelweiss_bond']),
-    'groww': _Platform('Groww', Icons.eco, Color(0xFF10B981), ['coin_canara_small', 'coin_quant_small', 'coin_birla_psu', 'coin_power_grid']),
-    'govt': _Platform('Govt. Schemes', Icons.account_balance, Color(0xFFF59E0B), ['ppf_account', 'ssa_account', 'nps_tier1', 'nps_tier2']),
-    'nj': _Platform('NJ Wealth', Icons.work, Color(0xFFEF4444), ['nj_dsp_midcap', 'nj_axis_midcap', 'nj_invesco_midcap', 'nj_kotak_emerging', 'nj_nippon_growth']),
+    'coin': _Platform('Zerodha Coin', Icons.currency_rupee, Color(0xFF3B82F6), [
+      'coin_quantum_liquid',
+      'coin_navi_nifty',
+      'coin_invesco_small',
+      'coin_axis_nifty',
+      'coin_birla_nifty',
+      'coin_dsp_nifty',
+      'coin_edelweiss_bond',
+    ]),
+    'groww': _Platform('Groww', Icons.eco, Color(0xFF10B981), [
+      'coin_canara_small',
+      'coin_quant_small',
+      'coin_birla_psu',
+      'coin_power_grid',
+    ]),
+    'govt': _Platform(
+      'Govt. Schemes',
+      Icons.account_balance,
+      Color(0xFFF59E0B),
+      ['ppf_account', 'ssa_account', 'nps_tier1', 'nps_tier2'],
+    ),
+    'nj': _Platform('NJ Wealth', Icons.work, Color(0xFFEF4444), [
+      'nj_dsp_midcap',
+      'nj_axis_midcap',
+      'nj_invesco_midcap',
+      'nj_kotak_emerging',
+      'nj_nippon_growth',
+    ]),
   };
 
   static const _platformsLayan = {
-    'indmoney': _Platform('INDMoney', Icons.show_chart, Color(0xFF8B5CF6), ['ind_jio_flexi', 'ind_bandhan_small', 'ind_ntpc_green']),
+    'indmoney': _Platform('INDMoney', Icons.show_chart, Color(0xFF8B5CF6), [
+      'ind_jio_flexi',
+      'ind_bandhan_small',
+      'ind_ntpc_green',
+    ]),
   };
 
   bool _loading = true;
@@ -62,14 +159,24 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
   String? _historyYear;
   List<Map<String, dynamic>> _rows = [];
 
-  Map<String, _Platform> get _activePlatforms => _user == 'Layan' ? _platformsLayan : _platformsKalyan;
+  Map<String, _Platform> get _activePlatforms =>
+      _user == 'Layan' ? _platformsLayan : _platformsKalyan;
 
   @override
-  void initState() { super.initState(); _fetch(); }
+  void initState() {
+    super.initState();
+    _fetch();
+  }
 
   String _currency(num amount, {bool symbol = true, bool compact = false}) {
-    final fmt = NumberFormat.currency(locale: 'en_IN', symbol: symbol ? 'Rs. ' : '', decimalDigits: 0);
-    return compact ? NumberFormat('#,##0', 'en_IN').format(amount) : fmt.format(amount);
+    final fmt = NumberFormat.currency(
+      locale: 'en_IN',
+      symbol: symbol ? 'Rs. ' : '',
+      decimalDigits: 0,
+    );
+    return compact
+        ? NumberFormat('#,##0', 'en_IN').format(amount)
+        : fmt.format(amount);
   }
 
   double _num(Object? v) {
@@ -81,12 +188,42 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
 
   String _label(String key) {
     const labels = {
-      'coin_quantum_liquid': 'Quantum Liquid', 'coin_navi_nifty': 'Navi Nifty 50', 'coin_invesco_small': 'Invesco Small Cap', 'coin_axis_nifty': 'Axis Nifty 50', 'coin_birla_nifty': 'Birla Nifty 50', 'coin_dsp_nifty': 'DSP Nifty 50', 'coin_edelweiss_bond': 'Edelweiss Bond', 'coin_canara_small': 'Canara Small', 'coin_quant_small': 'Quant Small', 'coin_birla_psu': 'Birla Psu', 'coin_power_grid': 'Power Grid', 'ppf_account': 'PPF', 'ssa_account': 'SSA', 'nps_tier1': 'NPS TIER1', 'nps_tier2': 'NPS TIER2', 'ind_jio_flexi': 'Jio Flexi', 'ind_bandhan_small': 'Bandhan Small', 'ind_ntpc_green': 'NTPC Green', 'nj_dsp_midcap': 'Dsp Midcap', 'nj_axis_midcap': 'Axis Midcap', 'nj_invesco_midcap': 'Invesco Midcap', 'nj_kotak_emerging': 'Kotak Emerging', 'nj_nippon_growth': 'Nippon Growth',
+      'coin_quantum_liquid': 'Quantum Liquid',
+      'coin_navi_nifty': 'Navi Nifty 50',
+      'coin_invesco_small': 'Invesco Small Cap',
+      'coin_axis_nifty': 'Axis Nifty 50',
+      'coin_birla_nifty': 'Birla Nifty 50',
+      'coin_dsp_nifty': 'DSP Nifty 50',
+      'coin_edelweiss_bond': 'Edelweiss Bond',
+      'coin_canara_small': 'Canara Small',
+      'coin_quant_small': 'Quant Small',
+      'coin_birla_psu': 'Birla Psu',
+      'coin_power_grid': 'Power Grid',
+      'ppf_account': 'PPF',
+      'ssa_account': 'SSA',
+      'nps_tier1': 'NPS TIER1',
+      'nps_tier2': 'NPS TIER2',
+      'ind_jio_flexi': 'Jio Flexi',
+      'ind_bandhan_small': 'Bandhan Small',
+      'ind_ntpc_green': 'NTPC Green',
+      'nj_dsp_midcap': 'Dsp Midcap',
+      'nj_axis_midcap': 'Axis Midcap',
+      'nj_invesco_midcap': 'Invesco Midcap',
+      'nj_kotak_emerging': 'Kotak Emerging',
+      'nj_nippon_growth': 'Nippon Growth',
     };
     if (labels.containsKey(key)) return labels[key]!;
-    String s = key.replaceAll('coin_', '').replaceAll('ind_', '').replaceAll('_', ' ').trim();
+    String s =
+        key
+            .replaceAll('coin_', '')
+            .replaceAll('ind_', '')
+            .replaceAll('_', ' ')
+            .trim();
     if (s.isEmpty) return key;
-    return s.split(' ').map((w) => w.isEmpty ? '' : "${w[0].toUpperCase()}${w.substring(1)}").join(' ');
+    return s
+        .split(' ')
+        .map((w) => w.isEmpty ? '' : "${w[0].toUpperCase()}${w.substring(1)}")
+        .join(' ');
   }
 
   Future<void> _fetch() async {
@@ -95,23 +232,42 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       dynamic data = await _service.fetchReport();
       List<dynamic> list = [];
       if (data is Map) {
-        list = data['data'] ?? data['records'] ?? data['result'] ?? data['rows'] ?? [];
+        list =
+            data['data'] ??
+            data['records'] ??
+            data['result'] ??
+            data['rows'] ??
+            [];
       } else if (data is List) {
         list = data;
       }
 
-      final normalizedRows = list.whereType<Map>().map((e) => _normalize(Map<String, dynamic>.from(e))).where((e) => e['month'] != null && e['year'] != null).toList();
+      final normalizedRows =
+          list
+              .whereType<Map>()
+              .map((e) => _normalize(Map<String, dynamic>.from(e)))
+              .where((e) => e['month'] != null && e['year'] != null)
+              .toList();
 
       final allPlatforms = {..._platformsKalyan, ..._platformsLayan};
-      final allKnownFields = allPlatforms.values.expand((p) => p.fields).toSet();
-      
+      final allKnownFields =
+          allPlatforms.values.expand((p) => p.fields).toSet();
+
       final mergedMap = <String, Map<String, dynamic>>{};
       for (final r in normalizedRows) {
-        final key = "${r['user_select']}_${r['month']}_${r['year']}".toLowerCase().trim();
+        final key =
+            "${r['user_select']}_${r['month']}_${r['year']}"
+                .toLowerCase()
+                .trim();
         if (mergedMap.containsKey(key)) {
           final existing = mergedMap[key]!;
           for (final f in r.keys) {
-            if (f == 'month' || f == 'year' || f == 'user_select' || f == 'total_investment') continue;
+            if (f == 'month' ||
+                f == 'year' ||
+                f == 'user_select' ||
+                f == 'total_investment') {
+              continue;
+            }
             final val = _num(r[f]);
             if (val > 0) existing[f] = (existing[f] ?? 0) + val;
           }
@@ -132,16 +288,25 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       finalRows.sort((a, b) {
         final ay = _toInt(a['year']), by = _toInt(b['year']);
         if (ay != by) return ay.compareTo(by);
-        return ktMonths.indexOf(a['month'].toString()).compareTo(ktMonths.indexOf(b['month'].toString()));
+        return ktMonths
+            .indexOf(a['month'].toString())
+            .compareTo(ktMonths.indexOf(b['month'].toString()));
       });
 
       if (!mounted) return;
-      setState(() { _loadFailed = false; _rows = finalRows; _updateMonthIndex(); });
+      setState(() {
+        _loadFailed = false;
+        _rows = finalRows;
+        _updateMonthIndex();
+      });
     } catch (e) {
       if (mounted) {
         setState(() => _loadFailed = true);
         if (_userRows().isNotEmpty) {
-          _showToast('Refresh failed. Showing the last loaded entries: $e', isError: true);
+          _showToast(
+            'Refresh failed. Showing the last loaded entries: $e',
+            isError: true,
+          );
         }
       }
     } finally {
@@ -151,10 +316,15 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
 
   void _updateMonthIndex() {
     final userRows = _userRows();
-    if (userRows.isEmpty) { _monthIndex = -1; return; }
+    if (userRows.isEmpty) {
+      _monthIndex = -1;
+      return;
+    }
     final now = DateTime.now();
     final m = ktMonths[now.month - 1], y = '${now.year}';
-    final idx = userRows.indexWhere((r) => r['month'] == m && '${r['year']}' == y);
+    final idx = userRows.indexWhere(
+      (r) => r['month'] == m && '${r['year']}' == y,
+    );
     final targetRow = idx == -1 ? userRows.last : userRows[idx];
     _monthIndex = _rows.indexOf(targetRow);
   }
@@ -162,9 +332,35 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
   void _showToast(String message, {bool isError = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Row(children: [Icon(isError ? Icons.error_outline : Icons.check_circle_outline, color: Colors.white, size: 20), const SizedBox(width: 12), Expanded(child: Text(message, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)))]),
-        backgroundColor: isError ? ktRose : ktEmerald, behavior: SnackBarBehavior.floating, margin: const EdgeInsets.fromLTRB(16, 0, 16, 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), duration: const Duration(seconds: 3)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(
+              isError ? Icons.error_outline : Icons.check_circle_outline,
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: isError ? ktRose : ktEmerald,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        duration: const Duration(seconds: 3),
+      ),
+    );
   }
 
   int _toInt(Object? v) => int.tryParse('${v ?? 0}') ?? 0;
@@ -176,12 +372,16 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       for (final a in aliases) {
         if (row.containsKey(a)) return row[a];
         final lowA = a.toLowerCase().trim();
-        final exact = keys.firstWhere((k) => k.toLowerCase().trim() == lowA, orElse: () => '');
+        final exact = keys.firstWhere(
+          (k) => k.toLowerCase().trim() == lowA,
+          orElse: () => '',
+        );
         if (exact.isNotEmpty) return row[exact];
         final fuzzyKey = keys.firstWhere((k) {
           final normK = k.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
           final normA = lowA.replaceAll(RegExp(r'[^a-z0-9]'), '');
-          return (normK.isNotEmpty && normA.isNotEmpty) && (normK.contains(normA) || normA.contains(normK));
+          return (normK.isNotEmpty && normA.isNotEmpty) &&
+              (normK.contains(normA) || normA.contains(normK));
         }, orElse: () => '');
         if (fuzzyKey.isNotEmpty) return row[fuzzyKey];
       }
@@ -210,11 +410,29 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       return match?.group(1);
     }
 
-    final rawMonth = find('month') ?? find('Month') ?? find('MONTH') ?? find('Period') ?? find('PERIOD');
-    final rawYear = find('year') ?? find('Year') ?? find('YEAR') ?? find('Period') ?? find('PERIOD');
+    final rawMonth =
+        find('month') ??
+        find('Month') ??
+        find('MONTH') ??
+        find('Period') ??
+        find('PERIOD');
+    final rawYear =
+        find('year') ??
+        find('Year') ??
+        find('YEAR') ??
+        find('Period') ??
+        find('PERIOD');
     final out = <String, dynamic>{
-      'month': normMonth(rawMonth), 'year': normYear(rawYear),
-      'user_select': (find('user_select') ?? find('user') ?? find('User') ?? find('USER') ?? 'Kalyan').toString().trim(),
+      'month': normMonth(rawMonth),
+      'year': normYear(rawYear),
+      'user_select':
+          (find('user_select') ??
+                  find('user') ??
+                  find('User') ??
+                  find('USER') ??
+                  'Kalyan')
+              .toString()
+              .trim(),
     };
     final allPlatforms = {..._platformsKalyan, ..._platformsLayan};
     for (final p in allPlatforms.values) {
@@ -227,20 +445,29 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
 
   List<Map<String, dynamic>> _userRows() {
     return _rows.where((r) {
-      final u = r['user_select'].toString().toLowerCase().trim(), target = _user.toLowerCase();
-      return u.isEmpty || u == target || u.startsWith(target.substring(0, 3)) || target.startsWith(u);
+      final u = r['user_select'].toString().toLowerCase().trim(),
+          target = _user.toLowerCase();
+      return u.isEmpty ||
+          u == target ||
+          u.startsWith(target.substring(0, 3)) ||
+          target.startsWith(u);
     }).toList();
   }
 
   double _rowTotal(Map<String, dynamic> row, {String? category}) {
     if (category == null) return _num(row['total_investment']);
     final platform = _activePlatforms[category];
-    return platform == null ? 0 : platform.fields.fold<double>(0, (s, f) => s + _num(row[f]));
+    return platform == null
+        ? 0
+        : platform.fields.fold<double>(0, (s, f) => s + _num(row[f]));
   }
 
-
   Future<void> _editMonth(Map<String, dynamic> row) async {
-    await Navigator.pushNamed(context, '/msi', arguments: {...row, 'user': _user});
+    await Navigator.pushNamed(
+      context,
+      '/msi',
+      arguments: {...row, 'user': _user},
+    );
     if (mounted) _fetch();
   }
 
@@ -592,15 +819,19 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
 
   Widget _platformLine(String key, Map<String, dynamic> data) {
     final platform = _activePlatforms[key]!;
+    final total = _rowTotal(data, category: key);
     return _PlatformLine(
       key: PageStorageKey('$_user/$key'),
       platform: platform,
-      total: _currency(_rowTotal(data, category: key)),
+      total: _currency(total),
       funds: [
         for (final field in platform.fields)
-          _AmountLine(
+          _FundAmountLine(
             _label(field),
-            _num(data[field]) == 0 ? '—' : _currency(_num(data[field])),
+            _num(data[field]),
+            total,
+            platform.color,
+            _currency,
           ),
       ],
     );
@@ -671,8 +902,28 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
           const Divider(height: 1),
           ListTile(
             contentPadding: EdgeInsets.zero,
+            minLeadingWidth: 42,
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.savings_outlined,
+                size: 19,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
             title: Text(_period(visibleRows[i])),
-            subtitle: Text(_currency(_rowTotal(visibleRows[i]))),
+            subtitle: Text(
+              _currency(_rowTotal(visibleRows[i])),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
             trailing: const Icon(Icons.arrow_forward_rounded),
             onTap: () => _openEntry(context, visibleRows[i]),
           ),

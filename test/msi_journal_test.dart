@@ -73,7 +73,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Investment journal'), findsOneWidget);
       expect(find.text('Feb 2024'), findsOneWidget);
-      expect(find.text('Contribution mix'), findsOneWidget);
+      expect(find.text('CONTRIBUTION MIX'), findsOneWidget);
       expect(find.text('Rs. 550'), findsNothing);
       await _tap(t, find.byTooltip('Show summary totals'));
       expect(find.text('Rs. 600'), findsOneWidget);
@@ -88,6 +88,7 @@ void main() {
       await _tap(t, find.widgetWithText(ExpansionTile, 'Zerodha Coin'));
       expect(find.text('Navi Nifty 50'), findsOneWidget);
       expect(find.text('Rs. 150'), findsWidgets);
+      expect(find.text('100% of platform'), findsOneWidget);
       await _tap(t, find.text('All Time'));
       expect(find.text('Across 3 recorded months'), findsOneWidget);
       expect(find.text('Rs. 400'), findsWidgets);

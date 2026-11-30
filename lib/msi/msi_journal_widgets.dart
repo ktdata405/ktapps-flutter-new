@@ -66,7 +66,19 @@ class _Masthead extends StatelessWidget {
           spacing: 16,
           runSpacing: 8,
           children: [
-            const _Heading('Investment journal', masthead: true),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _Heading('Investment journal', masthead: true),
+                const SizedBox(height: 4),
+                Text(
+                  'A considered view of your contributions.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
             PopupMenuButton<String>(
               tooltip: 'Switch investor',
               initialValue: user,
@@ -80,23 +92,28 @@ class _Masthead extends StatelessWidget {
                         child: Text(name),
                       ),
                   ],
-              child: Padding(
+              child: Container(
                 padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 4,
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer.withValues(alpha: .55),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.person_outline, color: scheme.primary),
+                    Icon(Icons.person_outline, color: scheme.primary, size: 19),
                     const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        user,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
+                    Text(user, style: Theme.of(context).textTheme.labelLarge),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.expand_more_rounded,
+                      color: scheme.onSurfaceVariant,
+                      size: 18,
                     ),
-                    const Icon(Icons.arrow_drop_down),
                   ],
                 ),
               ),
@@ -129,58 +146,123 @@ class _JournalMargin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final foreground = scheme.onPrimaryContainer;
     return Material(
-      color: scheme.surfaceContainer,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: scheme.primary, width: 3)),
-        ),
-        padding: const EdgeInsets.fromLTRB(18, 8, 14, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      color: scheme.primaryContainer,
+      borderRadius: BorderRadius.circular(18),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
           children: [
-            Row(
-              children: [
-                const Expanded(child: _Kicker('All-time summary')),
-                IconButton(
-                  onPressed: onToggle,
-                  tooltip:
-                      visible ? 'Hide summary totals' : 'Show summary totals',
-                  icon: Icon(
-                    visible
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
+            Positioned(
+              right: -22,
+              top: 42,
+              child: Icon(
+                Icons.stacked_line_chart_rounded,
+                size: 132,
+                color: foreground.withValues(alpha: .055),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: scheme.primary, width: 4),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(18, 12, 16, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'ALL-TIME SUMMARY',
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelSmall?.copyWith(
+                            color: foreground.withValues(alpha: .7),
+                            letterSpacing: 1.45,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: onToggle,
+                        tooltip:
+                            visible
+                                ? 'Hide summary totals'
+                                : 'Show summary totals',
+                        color: foreground,
+                        icon: Icon(
+                          visible
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            Semantics(
-              label: visible ? null : 'Total hidden',
-              excludeSemantics: !visible,
-              child: Text(
-                total,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontFamily: 'Georgia',
-                  fontFamilyFallback: const ['serif'],
-                  fontWeight: FontWeight.w600,
-                ),
+                  Semantics(
+                    label: visible ? null : 'Total hidden',
+                    excludeSemantics: !visible,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        total,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.headlineMedium?.copyWith(
+                          fontFamily: 'Georgia',
+                          fontFamilyFallback: const ['serif'],
+                          fontWeight: FontWeight.w600,
+                          color: foreground,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'Total contributed',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: foreground.withValues(alpha: .72),
+                    ),
+                  ),
+                  if (visible) ...[
+                    Divider(
+                      height: 24,
+                      color: foreground.withValues(alpha: .2),
+                    ),
+                    _AmountLine('Funds & stocks', market),
+                    _AmountLine('Govt. schemes', government),
+                  ],
+                  if (range != null) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 14,
+                          color: foreground.withValues(alpha: .66),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            range!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(
+                              color: foreground.withValues(alpha: .72),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
               ),
             ),
-            const Text('Total contributed'),
-            if (visible) ...[
-              const Divider(height: 24),
-              _AmountLine('Funds & stocks', market),
-              _AmountLine('Govt. schemes', government),
-            ],
-            if (range != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                range!,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
           ],
         ),
       ),
@@ -252,15 +334,20 @@ class _ContributionMix extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Contribution mix',
-              style: Theme.of(context).textTheme.labelMedium,
+            Row(
+              children: [
+                const Expanded(child: _Kicker('Contribution mix')),
+                Text(
+                  currency(total),
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: SizedBox(
-                height: 10,
+                height: 12,
                 child: LayoutBuilder(
                   builder: (_, bounds) {
                     var left = 0.0;
@@ -285,37 +372,54 @@ class _ContributionMix extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Wrap(
-              spacing: 16,
-              runSpacing: 10,
+              spacing: 18,
+              runSpacing: 12,
               children: [
                 for (final item in active)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: 140,
-                      maxWidth: 250,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  SizedBox(
+                    width: 170,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: item.color,
-                            shape: BoxShape.circle,
-                          ),
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: item.color,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                item.entry.key,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                            Text(
+                              NumberFormat(
+                                '0.#%',
+                              ).format(item.entry.value / total),
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 7),
-                        Expanded(
+                        Padding(
+                          padding: const EdgeInsets.only(left: 15, top: 3),
                           child: Text(
-                            item.entry.key,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
+                            currency(item.entry.value),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.labelSmall?.copyWith(
+                              color:
+                                  Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                        Text(
-                          NumberFormat('0.#%').format(item.entry.value / total),
-                          style: Theme.of(context).textTheme.labelMedium,
                         ),
                       ],
                     ),
@@ -324,6 +428,73 @@ class _ContributionMix extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _FundAmountLine extends StatelessWidget {
+  const _FundAmountLine(
+    this.label,
+    this.amount,
+    this.platformTotal,
+    this.color,
+    this.currency,
+  );
+
+  final String label;
+  final double amount;
+  final double platformTotal;
+  final Color color;
+  final String Function(num, {bool symbol, bool compact}) currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final share = platformTotal > 0 ? amount / platformTotal : 0.0;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                amount > 0 ? currency(amount) : '—',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: share,
+              minHeight: 4,
+              color: color,
+              backgroundColor: color.withValues(alpha: .14),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${NumberFormat('0.#%').format(share)} of platform',
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }
@@ -378,6 +549,12 @@ class _PlatformLine extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        subtitle: Text(
+          '${platform.fields.length} tracked investments',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         children: funds,
       ),
