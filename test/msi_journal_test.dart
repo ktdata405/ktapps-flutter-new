@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ktppsflutter/msi/msi_report_screen.dart';
+import 'package:ktppsflutter/msi/msi_service.dart';
+
+class _Fixture extends MsiService {
+  int reads = 0;
+  bool offline = false;
+  @override
+  Future<dynamic> fetchReport() async {
+    reads++;
+    if (offline) throw Exception('offline');
+    return [
+      {
+        'month': 'Jan',
+        'year': 2024,
+        'user_select': 'Kalyan',
+        'coin_navi_nifty': 120,
+      },
+      {
+        'month': 'Jan',
+        'year': 2024,
+        'user_select': 'Kalyan',
+        'coin_navi_nifty': 30,
+      },
+      {
+        'month': 'Feb',
+        'year': 2024,
+        'user_select': 'Kalyan',
+        'ppf_account': 400,
+      },
+      {
+        'month': 'Dec',
+        'year': 2023,
+        'user_select': 'Kalyan',
+        'coin_dsp_nifty': 50,
+      },
+    ];
+  }
+}
+
+Future<void> _tap(WidgetTester t, Finder finder) async {
+  await t.ensureVisible(finder);
+  await t.tap(finder);
+  await t.pumpAndSettle();
+  expect(t.takeException(), isNull);
+}
+
+void main() {
+  testWidgets(
+    'monthly statements, summary and archive use the same report rows',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1150, 850));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final service = _Fixture();
+      Object? editArgs;
+      await t.pumpWidget(
+        MaterialApp(
+          home: MsiReportScreen(service: service),
+          routes: {
+            '/msi': (context) {
+              editArgs = ModalRoute.of(context)?.settings.arguments;
+              return Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Return'),
+                ),
+              );
+            },
+          },
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Investment journal'), findsOneWidget);
+      expect(find.text('Feb 2024'), findsOneWidget);
+      expect(find.text('Contribution mix'), findsOneWidget);
+      expect(find.text('Rs. 550'), findsNothing);
+      await _tap(t, find.byTooltip('Show summary totals'));
+      expect(find.text('Rs. 600'), findsOneWidget);
+      await _tap(t, find.byTooltip('Hide summary totals'));
+      await _tap(t, find.byTooltip('Choose month'));
+      await _tap(t, find.text('Dec 2023').last);
+      expect(find.text('Dec 2023'), findsOneWidget);
+      await _tap(t, find.byTooltip('Choose month'));
+      await _tap(t, find.text('Feb 2024').last);
+      await _tap(t, find.byTooltip('Previous month'));
+      expect(find.text('Jan 2024'), findsOneWidget);
+      await _tap(t, find.widgetWithText(ExpansionTile, 'Zerodha Coin'));
+      expect(find.text('Navi Nifty 50'), findsOneWidget);
+      expect(find.text('Rs. 150'), findsWidgets);
+      await _tap(t, find.text('All Time'));
+      expect(find.text('Across 3 recorded months'), findsOneWidget);
+      expect(find.text('Rs. 400'), findsWidgets);
+      await _tap(t, find.text('History'));
+      expect(
+        t.getTopLeft(find.text('Feb 2024')).dy,
+        lessThan(t.getTopLeft(find.text('Jan 2024')).dy),
+      );
+      await _tap(t, find.widgetWithText(ChoiceChip, '2023'));
+      expect(find.text('1 entry'), findsOneWidget);
+      expect(find.text('Dec 2023'), findsOneWidget);
+      expect(find.text('Feb 2024'), findsNothing);
+      await _tap(t, find.text('Compare entries'));
+      expect(find.byType(DataTable), findsOneWidget);
+      expect(find.text('Zerodha Coin\nNavi Nifty 50'), findsOneWidget);
+      await _tap(t, find.text('Close'));
+      await _tap(t, find.widgetWithText(ChoiceChip, 'All years'));
+      await _tap(t, find.text('Jan 2024'));
+      await _tap(t, find.text('Edit record'));
+      expect(editArgs, containsPair('user', 'Kalyan'));
+      expect(editArgs, containsPair('coin_navi_nifty', 150.0));
+      await _tap(t, find.text('Return'));
+      expect(service.reads, 2);
+      await _tap(t, find.byTooltip('Add investment'));
+      expect(editArgs, isNull);
+      await _tap(t, find.text('Return'));
+      expect(service.reads, 3);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'narrow dark journal supports large text, retry, and investor switching',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 720));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final service = _Fixture()..offline = true;
+      await t.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(useMaterial3: true),
+          builder:
+              (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(1.6)),
+                child: child!,
+              ),
+          home: MsiReportScreen(service: service),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Journal unavailable'), findsOneWidget);
+      service.offline = false;
+      await _tap(t, find.text('Try again'));
+      expect(find.byTooltip('Report actions'), findsOneWidget);
+      expect(find.text('Feb 2024'), findsOneWidget);
+      await _tap(t, find.text('History'));
+      await _tap(t, find.text('Feb 2024'));
+      expect(find.text('Edit record'), findsOneWidget);
+      await _tap(t, find.text('Close'));
+      await _tap(t, find.byTooltip('Switch investor'));
+      await _tap(t, find.widgetWithText(CheckedPopupMenuItem<String>, 'Layan'));
+      expect(find.text('No entries yet'), findsOneWidget);
+      expect(find.text('Feb 2024'), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+}

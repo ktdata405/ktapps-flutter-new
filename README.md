@@ -17,6 +17,21 @@ cd "/Users/kalyanthammineni/Downloads/ktdata405/ktapps-flutter-new"
 flutter test
 ```
 
+## MSI Reports: Investment journal
+
+Open **MSI Reports** and select an investor in the journal header. **Month**
+shows a statement for one recorded month; use the arrows or **Browse** to move
+between entries.
+**All Time** totals each platform across that investor's recorded months.
+Expand a platform in either view to see individual funds. Use the eye beside
+**All-time summary** to reveal the total and its breakdown. The contribution
+mix bar shows the relative share by platform.
+
+**History** lists entries newest first, grouped by year. Open an entry to read
+or edit it, filter by year, or use **Compare entries** to see monthly fund
+amounts side by side. On small screens, refresh, add, and home actions are
+grouped in the report-actions menu.
+
 ## EMI: credit cards and installment loans
 
 EMI Entry and EMI Report have **CC** (default) and **Loan** tabs. The CC tab
