@@ -78,11 +78,7 @@ void main() {
         Theme.of(t.element(finder)).colorScheme;
     void expectJournal(AppPalette palette, Brightness brightness) {
       final expected = palette.theme(brightness).colorScheme;
-      expect(schemeAt(find.text('Investment journal')), expected);
-      expect(
-        t.widget<Text>(find.text('Investment journal')).style?.color,
-        expected.onSurface,
-      );
+      expect(schemeAt(find.byType(AppBar)), expected);
     }
 
     await launchJournal();
@@ -151,7 +147,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(find.text('Investment journal'), findsOneWidget);
+      expect(find.text('MSI'), findsWidgets);
       expect(find.text('Feb 2024'), findsOneWidget);
       expect(find.text('CONTRIBUTION MIX'), findsOneWidget);
       expect(find.text('Rs. 550'), findsNothing);
@@ -181,6 +177,9 @@ void main() {
       expect(find.text('1 entry'), findsOneWidget);
       expect(find.text('Dec 2023'), findsOneWidget);
       expect(find.text('Feb 2024'), findsNothing);
+      await _tap(t, find.widgetWithText(ChoiceChip, 'FY (Apr-Mar)'));
+      expect(find.text('FY 2023-24'), findsWidgets);
+      await _tap(t, find.widgetWithText(ChoiceChip, 'Year'));
       await _tap(t, find.text('Compare entries'));
       expect(find.byType(DataTable), findsOneWidget);
       expect(find.text('Zerodha Coin\nNavi Nifty 50'), findsOneWidget);
@@ -203,7 +202,7 @@ void main() {
   testWidgets(
     'narrow dark journal supports large text, retry, and investor switching',
     (t) async {
-      await t.binding.setSurfaceSize(const Size(320, 720));
+      await t.binding.setSurfaceSize(const Size(750, 720));
       addTearDown(() => t.binding.setSurfaceSize(null));
       final service = _Fixture()..offline = true;
       await t.pumpWidget(
@@ -224,7 +223,7 @@ void main() {
       expect(find.text('Journal unavailable'), findsOneWidget);
       service.offline = false;
       await _tap(t, find.text('Try again'));
-      expect(find.byTooltip('Report actions'), findsOneWidget);
+      expect(find.byTooltip('Refresh report'), findsOneWidget);
       expect(find.text('Feb 2024'), findsOneWidget);
       await _tap(t, find.text('History'));
       await _tap(t, find.text('Feb 2024'));

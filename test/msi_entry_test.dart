@@ -32,7 +32,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(find.text('New journal entry'), findsOneWidget);
+      expect(find.text('CONTRIBUTION PERIOD'), findsOneWidget);
       expect(find.text('₹ 33,972.00'), findsOneWidget);
       await t.tap(find.byTooltip('Switch investor'));
       await t.pumpAndSettle();
@@ -120,7 +120,7 @@ void main() {
       );
       await t.tap(find.text('Edit record'));
       await t.pumpAndSettle();
-      expect(find.text('Edit journal entry'), findsOneWidget);
+      expect(find.text('CONTRIBUTION PERIOD'), findsOneWidget);
       expect(find.text('77'), findsOneWidget);
       final schemes = find.widgetWithText(ExpansionTile, 'Govt. Schemes');
       await t.ensureVisible(schemes);
