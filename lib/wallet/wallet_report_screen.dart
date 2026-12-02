@@ -1,8 +1,8 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import '../core_constants.dart';
+import 'package:flutter/services.dart';
 import 'wallet_models.dart';
 import 'wallet_service.dart';
+import 'wallet_constants.dart';
 
 class WalletReportScreen extends StatefulWidget {
   const WalletReportScreen({super.key});
@@ -16,12 +16,12 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
   List<WalletRecord> _allEntries = [];
   List<WalletRecord> _filteredEntries = [];
   bool _loading = false;
-  bool _maskSensitive = true;
-  bool _isGridView = true;
+  bool _isGridView = false;
 
   String _searchQuery = '';
   String _ownerFilter = '';
   String _typeFilter = '';
+  String _idTypeFilter = '';
 
   @override
   void initState() {
@@ -42,13 +42,15 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
   void _applyFilters() {
     setState(() {
       _filteredEntries = _allEntries.where((e) {
-        final matchesSearch = e.owner.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+        final matchesSearch = _searchQuery.isEmpty ||
+            e.owner.toLowerCase().contains(_searchQuery.toLowerCase()) ||
             e.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-            e.textValue.toLowerCase().contains(_searchQuery.toLowerCase());
+            (e.idNumber ?? '').toLowerCase().contains(_searchQuery.toLowerCase()) ||
+            (e.cardNumber ?? '').toLowerCase().contains(_searchQuery.toLowerCase());
         final matchesOwner = _ownerFilter.isEmpty || e.owner == _ownerFilter;
         final matchesType = _typeFilter.isEmpty || e.type == _typeFilter;
-        // Status matching is approximate as it's computed
-        return matchesSearch && matchesOwner && matchesType;
+        final matchesIdType = _idTypeFilter.isEmpty || (e.idType == _idTypeFilter || e.title.toLowerCase().contains(_idTypeFilter.toLowerCase()));
+        return matchesSearch && matchesOwner && matchesType && matchesIdType;
       }).toList();
       _filteredEntries.sort((a, b) => b.savedAt.compareTo(a.savedAt));
     });
@@ -56,113 +58,270 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF030305) : ktLightScaffoldBg,
-      body: Stack(
-        children: [
-          const _GridBackground(),
-          _buildBackgroundOrbs(),
-          SafeArea(
-            child: Column(
-              children: [
-                _buildHeader(),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: _fetchData,
-                    color: Colors.cyanAccent,
-                    child: _loading && _allEntries.isEmpty
-                        ? _buildSkeletons()
-                        : _filteredEntries.isEmpty
-                            ? _buildEmptyState()
-                            : _buildContent(),
-                  ),
-                ),
-              ],
+      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        elevation: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Wallet Report',
+              style: TextStyle(
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+              ),
+            ),
+            Text(
+              'Protected records',
+              style: TextStyle(
+                color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                fontSize: 11,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Toggle view',
+            onPressed: () => setState(() => _isGridView = !_isGridView),
+            icon: Icon(
+              _isGridView ? Icons.view_list_rounded : Icons.grid_view_rounded,
+              color: isDark ? Colors.white : const Color(0xFF1E293B),
             ),
           ),
-          if (_loading && _allEntries.isNotEmpty)
-            const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(backgroundColor: Colors.transparent, color: Colors.cyanAccent)),
+          IconButton(
+            tooltip: 'Add record',
+            onPressed: () => Navigator.pushNamed(context, '/wallet'),
+            icon: Icon(
+              Icons.add_rounded,
+              color: isDark ? Colors.white : const Color(0xFF1E293B),
+            ),
+          ),
+          const SizedBox(width: 8),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          ),
+        ),
       ),
-    );
-  }
-
-  Widget _buildHeader() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.arrow_back, color: isDark ? Colors.white : Colors.black87)),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : Colors.white,
+              child: Column(
                 children: [
-                  Text('Wallet Report', style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 18, fontWeight: FontWeight.bold)),
-                  Text('Secured Vault Records', style: TextStyle(color: isDark ? Colors.white38 : Colors.black54, fontSize: 10)),
+                  TextField(
+                    onChanged: (v) {
+                      setState(() => _searchQuery = v);
+                      _applyFilters();
+                    },
+                    style: TextStyle(
+                      color: isDark ? Colors.white : Colors.black87,
+                      fontSize: 14,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Search bank, ID, card, owner...',
+                      hintStyle: TextStyle(
+                        color: isDark ? Colors.white54 : Colors.black45,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: isDark ? Colors.white54 : Colors.black45,
+                        size: 20,
+                      ),
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildRecordTypeFilters(),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildDropdownFilter(
+                          _ownerFilter.isEmpty ? 'All Owners' : _ownerFilter,
+                          _ownerFilter,
+                          ['All Owners', ...walletOwners],
+                          (v) => setState(() {
+                            _ownerFilter = v == 'All Owners' ? '' : (v ?? '');
+                            _applyFilters();
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildDropdownFilter(
+                          _idTypeFilter.isEmpty ? 'All ID Types' : _idTypeFilter,
+                          _idTypeFilter,
+                          ['All ID Types', ...walletIdTypes],
+                          (v) => setState(() {
+                            _idTypeFilter = v == 'All ID Types' ? '' : (v ?? '');
+                            _applyFilters();
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-              const Spacer(),
-              _HeaderBtn(icon: _maskSensitive ? Icons.visibility_off : Icons.visibility, onTap: () => setState(() => _maskSensitive = !_maskSensitive)),
-              const SizedBox(width: 8),
-              _HeaderBtn(icon: _isGridView ? Icons.view_list : Icons.grid_view, onTap: () => setState(() => _isGridView = !_isGridView)),
-              const SizedBox(width: 8),
-              _HeaderBtn(icon: Icons.add, onTap: () => Navigator.pushNamed(context, '/wallet')),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            onChanged: (v) { setState(() => _searchQuery = v); _applyFilters(); },
-            style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 14),
-            decoration: InputDecoration(
-              hintText: 'Search bank, ID, card...',
-              hintStyle: TextStyle(color: isDark ? Colors.white38 : Colors.black38),
-              prefixIcon: Icon(Icons.search, color: isDark ? Colors.white38 : Colors.black38, size: 20),
-              filled: true,
-              fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-              contentPadding: EdgeInsets.zero,
             ),
-          ),
-          const SizedBox(height: 12),
-          _buildFilters(),
-        ],
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _fetchData,
+                child: _loading && _allEntries.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : _filteredEntries.isEmpty
+                        ? _buildEmptyState()
+                        : _buildContent(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildFilters() {
-    final owners = _allEntries.map((e) => e.owner).toSet().toList()..sort();
+  Widget _buildRecordTypeFilters() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          _buildFilterChip('All Owners', _ownerFilter.isEmpty, () => setState(() { _ownerFilter = ''; _applyFilters(); })),
-          ...owners.map((o) => Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: _buildFilterChip(o, _ownerFilter == o, () => setState(() { _ownerFilter = o; _applyFilters(); })),
-          )),
-          const SizedBox(width: 16),
-          _buildFilterChip('Credentials', _typeFilter == 'credential', () => setState(() { _typeFilter = _typeFilter == 'credential' ? '' : 'credential'; _applyFilters(); })),
+          _buildFilterChip(
+            'All Types',
+            _typeFilter.isEmpty,
+            () => setState(() {
+              _typeFilter = '';
+              _applyFilters();
+            }),
+          ),
           const SizedBox(width: 8),
-          _buildFilterChip('IDs', _typeFilter == 'id_card', () => setState(() { _typeFilter = _typeFilter == 'id_card' ? '' : 'id_card'; _applyFilters(); })),
+          _buildFilterChip(
+            'Credentials',
+            _typeFilter == 'credential',
+            () => setState(() {
+              _typeFilter = _typeFilter == 'credential' ? '' : 'credential';
+              _applyFilters();
+            }),
+          ),
           const SizedBox(width: 8),
-          _buildFilterChip('Cards', _typeFilter == 'card', () => setState(() { _typeFilter = _typeFilter == 'card' ? '' : 'card'; _applyFilters(); })),
+          _buildFilterChip(
+            'IDs',
+            _typeFilter == 'id_card',
+            () => setState(() {
+              _typeFilter = _typeFilter == 'id_card' ? '' : 'id_card';
+              _applyFilters();
+            }),
+          ),
+          const SizedBox(width: 8),
+          _buildFilterChip(
+            'Cards',
+            _typeFilter == 'card',
+            () => setState(() {
+              _typeFilter = _typeFilter == 'card' ? '' : 'card';
+              _applyFilters();
+            }),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDropdownFilter(
+    String displayVal,
+    String actualVal,
+    List<String> opts,
+    ValueChanged<String?> onChanged,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: actualVal.isEmpty ? opts[0] : actualVal,
+          isExpanded: true,
+          dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          style: TextStyle(
+            color: isDark ? Colors.white : Colors.black87,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          items: opts.map((e) => DropdownMenuItem(value: e, child: Text(e, overflow: TextOverflow.ellipsis))).toList(),
+          onChanged: onChanged,
+        ),
       ),
     );
   }
 
   Widget _buildFilterChip(String label, bool active, VoidCallback onTap) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: active ? Colors.cyanAccent.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(20), border: Border.all(color: active ? Colors.cyanAccent.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.1))),
-        child: Text(label, style: TextStyle(color: active ? Colors.cyanAccent : Colors.white38, fontSize: 10, fontWeight: FontWeight.bold)),
+        decoration: BoxDecoration(
+          color: active
+              ? (isDark ? Colors.indigoAccent : const Color(0xFF2563EB))
+              : (isDark ? const Color(0xFF1E293B) : Colors.white),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: active
+                ? (isDark ? Colors.indigoAccent : const Color(0xFF2563EB))
+                : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active
+                ? Colors.white
+                : (isDark ? Colors.white70 : const Color(0xFF475569)),
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.shield_outlined, size: 64, color: isDark ? Colors.white38 : Colors.black38),
+          const SizedBox(height: 16),
+          Text(
+            _searchQuery.isEmpty ? 'No wallet records found' : 'No matching results',
+            style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
+          ),
+        ],
       ),
     );
   }
@@ -171,17 +330,234 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
     if (_isGridView) {
       return GridView.builder(
         padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.1),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.1,
+        ),
         itemCount: _filteredEntries.length,
-        itemBuilder: (context, i) => _WalletCard(entry: _filteredEntries[i], mask: _maskSensitive, onDelete: () => _confirmDelete(_filteredEntries[i])),
+        itemBuilder: (context, i) => _WalletCard(
+          entry: _filteredEntries[i],
+          onDelete: () => _confirmDelete(_filteredEntries[i]),
+        ),
       );
     } else {
       return ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: _filteredEntries.length,
-        itemBuilder: (context, i) => _WalletListTile(entry: _filteredEntries[i], mask: _maskSensitive, onDelete: () => _confirmDelete(_filteredEntries[i])),
+        itemBuilder: (context, i) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _buildRecordItemCard(
+            entry: _filteredEntries[i],
+            onDelete: () => _confirmDelete(_filteredEntries[i]),
+          ),
+        ),
       );
     }
+  }
+
+  Widget _buildRecordItemCard({
+    required WalletRecord entry,
+    required VoidCallback onDelete,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = entry.title.toLowerCase();
+
+    Color bgColor = isDark ? const Color(0xFF1E293B) : Colors.white;
+    Color borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+
+    if (t.contains('aadhaar')) {
+      bgColor = isDark ? const Color(0xFF27272A) : const Color(0xFFFFFBEB);
+      borderColor = isDark ? const Color(0xFF78350F) : const Color(0xFFFDE68A);
+    } else if (t.contains('pan')) {
+      bgColor = isDark ? const Color(0xFF172554) : const Color(0xFFEFF6FF);
+      borderColor = isDark ? const Color(0xFF1E3A8A) : const Color(0xFFBFDBFE);
+    } else if (t.contains('hdfc')) {
+      bgColor = isDark ? const Color(0xFF450A0A) : const Color(0xFFFEF2F2);
+      borderColor = isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFECACA);
+    } else if (t.contains('sbi')) {
+      bgColor = isDark ? const Color(0xFF082F49) : const Color(0xFFF0F9FF);
+      borderColor = isDark ? const Color(0xFF0369A1) : const Color(0xFFBAE6FD);
+    }
+
+    final subtitle = entry.type == 'id_card'
+        ? '${(entry.idName != null && entry.idName!.isNotEmpty) ? entry.idName : entry.owner} • ${entry.idNumber ?? ''}'
+        : entry.type == 'card'
+            ? '${entry.cardHolder ?? entry.owner} • ${entry.cardNumber ?? ''}'
+            : 'User: ${entry.credUsername ?? ''} | Pass: ${entry.credLoginPassword ?? ''}';
+
+    final copyVal = entry.type == 'id_card'
+        ? (entry.idNumber ?? '')
+        : entry.type == 'card'
+            ? (entry.cardNumber ?? '')
+            : (entry.credLoginPassword ?? '');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          _getRecordIcon(entry),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.title,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () => _copyToClipboard(copyVal),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.copy_rounded, size: 13, color: isDark ? Colors.white : const Color(0xFF1E293B)),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Copy',
+                    style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF1E293B),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          PopupMenuButton<String>(
+            icon: Icon(Icons.keyboard_arrow_down_rounded, color: isDark ? Colors.white70 : const Color(0xFF475569), size: 20),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onSelected: (val) {
+              if (val == 'delete') onDelete();
+              if (val == 'copy') _copyToClipboard(copyVal);
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'copy', child: Text('Copy details')),
+              const PopupMenuItem(value: 'delete', child: Text('Delete record', style: TextStyle(color: Colors.red))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _getRecordIcon(WalletRecord entry) {
+    final t = entry.title.toLowerCase();
+    if (t.contains('aadhaar')) {
+      return Container(
+        width: 52,
+        height: 44,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFFDE68A)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.fingerprint_rounded, color: Color(0xFFDC2626), size: 20),
+            SizedBox(height: 1),
+            Text(
+              'AADHAAR',
+              style: TextStyle(color: Color(0xFFDC2626), fontSize: 7, fontWeight: FontWeight.w900),
+            ),
+          ],
+        ),
+      );
+    }
+    if (t.contains('pan')) {
+      return Container(
+        width: 52,
+        height: 44,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFBFDBFE)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.person_rounded, color: Color(0xFF1E40AF), size: 18),
+            SizedBox(height: 1),
+            Text(
+              'PAN',
+              style: TextStyle(color: Color(0xFF1E40AF), fontSize: 8, fontWeight: FontWeight.w900),
+            ),
+          ],
+        ),
+      );
+    }
+    return Container(
+      width: 52,
+      height: 44,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Center(
+        child: Icon(
+          entry.type == 'credential' ? Icons.key_rounded : entry.type == 'card' ? Icons.credit_card_rounded : Icons.badge_rounded,
+          color: const Color(0xFF475569),
+          size: 20,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _copyToClipboard(String val) async {
+    if (val.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: val));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Copied to clipboard'),
+          duration: Duration(seconds: 1),
+        ),
+      );
   }
 
   Future<void> _confirmDelete(WalletRecord entry) async {
@@ -191,10 +567,13 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
         title: Text('Delete Entry', style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
-        content: Text('Are you sure you want to delete this record for ${entry.title}?', style: TextStyle(color: isDark ? Colors.white70 : Colors.black87)),
+        content: Text('Are you sure you want to delete ${entry.title}?', style: TextStyle(color: isDark ? Colors.white70 : Colors.black87)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete', style: TextStyle(color: Colors.redAccent))),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
         ],
       ),
     );
@@ -204,175 +583,72 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
       _fetchData();
     }
   }
-
-  Widget _buildEmptyState() {
-    return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.shield_outlined, size: 64, color: Colors.white10), const SizedBox(height: 16), Text(_searchQuery.isEmpty ? 'No records found' : 'No matching results', style: const TextStyle(color: Colors.white38))]));
-  }
-
-  Widget _buildSkeletons() {
-    return ListView.builder(padding: const EdgeInsets.all(16), itemCount: 5, itemBuilder: (c, i) => Container(height: 100, margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(24))));
-  }
-
-  Widget _buildBackgroundOrbs() {
-    return Stack(children: [
-      Positioned(top: -100, left: -100, child: _Orb(color: Colors.indigoAccent.withValues(alpha: 0.05), size: 400)),
-      Positioned(bottom: -100, right: -100, child: _Orb(color: Colors.cyanAccent.withValues(alpha: 0.05), size: 400)),
-    ]);
-  }
 }
 
 class _WalletCard extends StatelessWidget {
-  final WalletRecord entry; final bool mask; final VoidCallback onDelete;
-  const _WalletCard({required this.entry, required this.mask, required this.onDelete});
+  final WalletRecord entry;
+  final VoidCallback onDelete;
+  const _WalletCard({
+    required this.entry,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = _getColor();
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: isDark ? const Color(0xFF151A25) : Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: color.withValues(alpha: 0.2))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _IconBox(icon: _getIcon(), color: color),
-              IconButton(onPressed: onDelete, icon: const Icon(Icons.delete_outline, size: 16, color: Colors.white24), padding: EdgeInsets.zero, constraints: const BoxConstraints()),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(entry.owner.toUpperCase(), style: TextStyle(color: color.withValues(alpha: 0.6), fontSize: 8, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
-          Text(entry.title, style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 13, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-          const Spacer(),
-          Text(_getPrimaryDetail(), style: TextStyle(color: isDark ? Colors.white38 : Colors.black54, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
-        ],
-      ),
-    );
-  }
-
-  Color _getColor() {
-    if (entry.type == 'credential') return Colors.cyanAccent;
-    if (entry.type == 'id_card') return Colors.indigoAccent;
-    return Colors.tealAccent;
-  }
-
-  IconData _getIcon() {
-    if (entry.type == 'credential') return Icons.key_outlined;
-    if (entry.type == 'id_card') return Icons.badge_outlined;
-    return Icons.credit_card_outlined;
-  }
-
-  String _getPrimaryDetail() {
-    if (entry.type == 'credential') return entry.credUsername ?? '';
-    if (entry.type == 'id_card') return entry.idNumber ?? '';
-    return mask ? '**** ${_last4(entry.cardNumber ?? '')}' : (entry.cardNumber ?? '');
-  }
-
-  String _last4(String s) {
-    final clean = s.replaceAll(RegExp(r'\s+'), '');
-    if (clean.length < 4) return clean;
-    return clean.substring(clean.length - 4);
-  }
-}
-
-class _WalletListTile extends StatelessWidget {
-  final WalletRecord entry; final bool mask; final VoidCallback onDelete;
-  const _WalletListTile({required this.entry, required this.mask, required this.onDelete});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = _getColor();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: isDark ? const Color(0xFF151A25) : Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black12)),
-      child: Row(
-        children: [
-          _IconBox(icon: _getIcon(), color: color),
-          const SizedBox(width: 16),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${entry.owner} • ${entry.type.replaceAll('_', ' ').toUpperCase()}', style: TextStyle(color: isDark ? color.withValues(alpha: 0.5) : color, fontSize: 9, fontWeight: FontWeight.bold)),
-            Text(entry.title, style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 15, fontWeight: FontWeight.bold)),
+    return Card(
+      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+      margin: EdgeInsets.zero,
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  entry.owner,
+                  style: TextStyle(
+                    color: isDark ? Colors.white60 : Colors.black54,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                IconButton(
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
-            Text(_getDetails(), style: TextStyle(color: isDark ? Colors.white38 : Colors.black54, fontSize: 11)),
-          ])),
-          IconButton(onPressed: onDelete, icon: const Icon(Icons.delete_outline, color: Colors.white24)),
-        ],
+            Text(
+              entry.title,
+              style: TextStyle(
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const Spacer(),
+            Text(
+              entry.type == 'id_card' ? (entry.idNumber ?? '') : entry.type == 'card' ? (entry.cardNumber ?? '') : (entry.credUsername ?? ''),
+              style: TextStyle(
+                color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                fontSize: 11,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
     );
   }
-
-  Color _getColor() {
-    if (entry.type == 'credential') return Colors.cyanAccent;
-    if (entry.type == 'id_card') return Colors.indigoAccent;
-    return Colors.tealAccent;
-  }
-
-  IconData _getIcon() {
-    if (entry.type == 'credential') return Icons.key;
-    if (entry.type == 'id_card') return Icons.badge;
-    return Icons.credit_card;
-  }
-
-  String _getDetails() {
-    if (entry.type == 'credential') return 'User: ${entry.credUsername} | Pass: ${mask ? '******' : entry.credLoginPassword}';
-    if (entry.type == 'id_card') return 'No: ${entry.idNumber} | Name: ${entry.idName}';
-    return 'No: ${mask ? '**** **** **** ${_last4(entry.cardNumber ?? '')}' : entry.cardNumber} | CVV: ${mask ? '***' : entry.cardCvv}';
-  }
-
-  String _last4(String s) {
-    final clean = s.replaceAll(RegExp(r'\s+'), '');
-    if (clean.length < 4) return clean;
-    return clean.substring(clean.length - 4);
-  }
-}
-
-class _IconBox extends StatelessWidget {
-  final IconData icon; final Color color;
-  const _IconBox({required this.icon, required this.color});
-  @override
-  Widget build(BuildContext context) {
-    return Container(width: 40, height: 40, decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: color, size: 20));
-  }
-}
-
-class _HeaderBtn extends StatelessWidget {
-  final IconData icon; final VoidCallback onTap;
-  const _HeaderBtn({required this.icon, required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(12), child: Container(width: 40, height: 40, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: Colors.white70, size: 20)));
-  }
-}
-
-class _Orb extends StatelessWidget {
-  final Color color; final double size;
-  const _Orb({required this.color, required this.size});
-  @override
-  Widget build(BuildContext context) { return Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle), child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 80, sigmaY: 80), child: Container(color: Colors.transparent))); }
-}
-
-class _GridBackground extends StatelessWidget {
-  const _GridBackground();
-  @override
-  Widget build(BuildContext context) { return CustomPaint(size: Size.infinite, painter: _GridPainter()); }
-}
-
-class _GridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withValues(alpha: 0.01)..strokeWidth = 1.0;
-    const step = 40.0;
-    for (double i = 0; i < size.width; i += step) {
-      canvas.drawLine(Offset(i, 0), Offset(i, size.height), paint);
-    }
-    for (double i = 0; i < size.height; i += step) {
-      canvas.drawLine(Offset(0, i), Offset(size.width, i), paint);
-    }
-  }
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
