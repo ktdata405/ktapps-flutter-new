@@ -5,6 +5,9 @@ on:
     branches: ["dev-github"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -136,6 +139,23 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
+      - name: Create GitHub Release & Upload APKs
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: "Build #${{ github.run_number }} (${{ github.ref_name }})"
+          body: |
+            Automated Android APK build from commit ${{ github.sha }}.
+            - Debug APK: `app-debug.apk`
+            - Release APK: `app-release.apk`
+          files: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-release.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Decide email attachment mode
         id: mail_attachment_mode
         env:
@@ -232,16 +252,12 @@ jobs:
             <p><b>Release Notes:</b><br/>
             <pre>${{ github.event.head_commit.message }}</pre></p>
             <p><b>Run:</b> <a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">Open workflow run</a></p>
-            <p><b>Direct Download Links (ZIP):</b></p>
+            <p><b>Direct Download Links:</b></p>
             <ul>
-              <li><a href="https://nightly.link/${{ github.repository }}/workflows/build-apk/${{ github.ref_name }}/KTApps-debug-apk-${{ github.run_number }}.zip">Download Debug APK-${{ github.run_number }}</a></li>
-              <li><a href="https://nightly.link/${{ github.repository }}/workflows/build-apk/${{ github.ref_name }}/KTApps-release-apk-${{ github.run_number }}.zip">Download Release APK-${{ github.run_number }}</a></li>
+              <li><a href="https://github.com/${{ github.repository }}/releases/download/build-${{ github.run_number }}/app-debug.apk">Download Debug APK (#${{ github.run_number }})</a></li>
+              <li><a href="https://github.com/${{ github.repository }}/releases/download/build-${{ github.run_number }}/app-release.apk">Download Release APK (#${{ github.run_number }})</a></li>
             </ul>
-            <p>Download artifacts from this run:</p>
-            <ul>
-              <li><code>KTApps-debug-apk-${{ github.run_number }}</code></li>
-              <li><code>KTApps-release-apk-${{ github.run_number }}</code></li>
-            </ul>
+            <p><b>GitHub Release:</b> <a href="https://github.com/${{ github.repository }}/releases/tag/build-${{ github.run_number }}">View Release #${{ github.run_number }}</a></p>
 
       - name: Email APK build links
         id: email_apk_links
@@ -272,16 +288,12 @@ jobs:
             <p><b>Release Notes:</b><br/>
             <pre>${{ github.event.head_commit.message }}</pre></p>
             <p><b>Run:</b> <a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">Open workflow run</a></p>
-            <p><b>Direct Download Links (ZIP):</b></p>
+            <p><b>Direct Download Links:</b></p>
             <ul>
-              <li><a href="https://nightly.link/${{ github.repository }}/workflows/build-apk/${{ github.ref_name }}/KTApps-debug-apk-${{ github.run_number }}.zip">Download Debug APK-${{ github.run_number }}</a></li>
-              <li><a href="https://nightly.link/${{ github.repository }}/workflows/build-apk/${{ github.ref_name }}/KTApps-release-apk-${{ github.run_number }}.zip">Download Release APK-${{ github.run_number }}</a></li>
+              <li><a href="https://github.com/${{ github.repository }}/releases/download/build-${{ github.run_number }}/app-debug.apk">Download Debug APK (#${{ github.run_number }})</a></li>
+              <li><a href="https://github.com/${{ github.repository }}/releases/download/build-${{ github.run_number }}/app-release.apk">Download Release APK (#${{ github.run_number }})</a></li>
             </ul>
-            <p>Download artifacts from this run:</p>
-            <ul>
-              <li><code>KTApps-debug-apk-${{ github.run_number }}</code></li>
-              <li><code>KTApps-release-apk-${{ github.run_number }}</code></li>
-            </ul>
+            <p><b>GitHub Release:</b> <a href="https://github.com/${{ github.repository }}/releases/tag/build-${{ github.run_number }}">View Release #${{ github.run_number }}</a></p>
 
       - name: Warn when email notification fails
         if: steps.mail_config.outputs.enabled == 'true' && (steps.email_apk_attachments.outcome == 'failure' || steps.email_apk_links.outcome == 'failure')
