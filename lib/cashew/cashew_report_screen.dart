@@ -5132,7 +5132,7 @@ class _CashewReportScreenState extends State<CashewReportScreen>
                               ),
                             ),
                             pw.Text(
-                              'Rs. ${e.value.toStringAsFixed(2)}',
+                              'Rs. ${e.value.toLocaleString()}',
                               style: pw.TextStyle(
                                 fontSize: 13,
                                 fontWeight: pw.FontWeight.bold,
@@ -5142,6 +5142,48 @@ class _CashewReportScreenState extends State<CashewReportScreen>
                           ],
                         ),
                       )),
+                    pw.SizedBox(height: 12),
+                    pw.Row(
+                      children: [
+                        pw.Expanded(
+                          flex: 3,
+                          child: pw.Container(
+                            padding: const pw.EdgeInsets.all(14),
+                            decoration: const pw.BoxDecoration(
+                              color: PdfColor.fromInt(0xFF1E1B4B),
+                              borderRadius: pw.BorderRadius.horizontal(left: pw.Radius.circular(12)),
+                            ),
+                            child: pw.Text(
+                              'TOTAL EXPENSES',
+                              style: pw.TextStyle(
+                                fontSize: 12,
+                                fontWeight: pw.FontWeight.bold,
+                                color: PdfColors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                        pw.Expanded(
+                          flex: 2,
+                          child: pw.Container(
+                            padding: const pw.EdgeInsets.all(14),
+                            alignment: pw.Alignment.centerRight,
+                            decoration: const pw.BoxDecoration(
+                              color: PdfColor.fromInt(0xFFFDE047),
+                              borderRadius: pw.BorderRadius.horizontal(right: pw.Radius.circular(12)),
+                            ),
+                            child: pw.Text(
+                              'Rs. ${_modalGrandTotal.toLocaleString()}',
+                              style: pw.TextStyle(
+                                fontSize: 14,
+                                fontWeight: pw.FontWeight.bold,
+                                color: PdfColors.black,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     pw.SizedBox(height: 12),
                     pw.Row(
                       children: [
@@ -5173,7 +5215,7 @@ class _CashewReportScreenState extends State<CashewReportScreen>
                               borderRadius: pw.BorderRadius.horizontal(right: pw.Radius.circular(12)),
                             ),
                             child: pw.Text(
-                              'Rs. ${(_modalTotalIncome - _modalGrandTotal).toStringAsFixed(2)}',
+                              'Rs. ${(_modalTotalIncome - _modalGrandTotal).toLocaleString()}',
                               style: pw.TextStyle(
                                 fontSize: 14,
                                 fontWeight: pw.FontWeight.bold,
@@ -5372,7 +5414,7 @@ class _CashewReportScreenState extends State<CashewReportScreen>
                                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                               children: [
                                                 Text(e.key, style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 13, fontWeight: FontWeight.w700)),
-                                                Text('₹${e.value.toStringAsFixed(2)}', style: const TextStyle(color: cashewPrimary, fontSize: 13, fontWeight: FontWeight.w800)),
+                                                Text('Rs. ${e.value.toLocaleString()}', style: const TextStyle(color: cashewPrimary, fontSize: 13, fontWeight: FontWeight.w800)),
                                               ],
                                             ),
                                           )),
@@ -5404,7 +5446,7 @@ class _CashewReportScreenState extends State<CashewReportScreen>
                                               color: Color(0xFFFDE047),
                                               borderRadius: BorderRadius.horizontal(right: Radius.circular(12)),
                                             ),
-                                            child: Text('₹${_modalGrandTotal.toStringAsFixed(2)}', style: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w900)),
+                                            child: Text('Rs. ${_modalGrandTotal.toLocaleString()}', style: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w900)),
                                           ),
                                         ),
                                       ],
@@ -5435,7 +5477,7 @@ class _CashewReportScreenState extends State<CashewReportScreen>
                                               color: Color(0xFF86EFAC),
                                               borderRadius: BorderRadius.horizontal(right: Radius.circular(12)),
                                             ),
-                                            child: Text('₹${(_modalTotalIncome - _modalGrandTotal).toStringAsFixed(2)}', style: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w900)),
+                                            child: Text('Rs. ${(_modalTotalIncome - _modalGrandTotal).toLocaleString()}', style: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w900)),
                                           ),
                                         ),
                                       ],
@@ -5557,22 +5599,4 @@ class _BgGlow extends StatelessWidget {
   }
 }
 
-// ── Number formatting extension ────────────────────────────────────────────
-extension _NumberFormat on double {
-  String toLocaleString() {
-    final formatted = toStringAsFixed(2);
-    final parts = formatted.split('.');
-    final intPart = parts[0];
-    final decPart = parts[1];
 
-    // Indian number formatting
-    if (intPart.length <= 3) return '$intPart.$decPart';
-    final lastThree = intPart.substring(intPart.length - 3);
-    final rest = intPart.substring(0, intPart.length - 3);
-    final withCommas = rest.replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{2})+$)'),
-      (m) => '${m[1]},',
-    );
-    return '$withCommas,$lastThree.$decPart';
-  }
-}

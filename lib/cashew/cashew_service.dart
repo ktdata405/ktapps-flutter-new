@@ -110,54 +110,23 @@ class CashewService {
   Future<void> sendEmailReport(String month, int year, String recipient) async {
     final sheetName = '$month $year';
     final targetRecipient = recipient.trim().isEmpty ? 'ktdata405@gmail.com' : recipient.trim();
-    
-    // Fetch report data for the selected month
-    final res = await fetchReport(month: month, year: year, fetchAll: false);
-    final rows = (res['data'] as List? ?? []);
-    final totalIncome = double.tryParse(res['totalIncome']?.toString() ?? '0') ?? 0.0;
-    
-    final Map<String, double> catTotals = {};
-    double grandTotal = 0.0;
-    for (final r in rows) {
-      final cat = (r['category'] ?? 'Uncategorized').toString();
-      final amt = double.tryParse(r['amount']?.toString() ?? '0') ?? 0.0;
-      catTotals[cat] = (catTotals[cat] ?? 0) + amt;
-      grandTotal += amt;
-    }
-
-    final balance = totalIncome - grandTotal;
-
-    final sb = StringBuffer();
-    sb.writeln('EXPENSES SUMMARY - $sheetName\n');
-    sb.writeln('========================================');
-    if (catTotals.isEmpty) {
-      sb.writeln('No expenses recorded.');
-    } else {
-      catTotals.forEach((cat, amt) {
-        sb.writeln('• $cat: ₹${amt.toStringAsFixed(2)}');
-      });
-    }
-    sb.writeln('========================================');
-    sb.writeln('TOTAL EXPENSES: ₹${grandTotal.toStringAsFixed(2)}');
-    sb.writeln('TOTAL MONTHLY INCOME: ₹${totalIncome.toStringAsFixed(2)}');
-    sb.writeln('REMAINING BALANCE: ₹${balance.toStringAsFixed(2)}');
-    sb.writeln('========================================');
 
     final response = await http.post(
-      Uri.parse('https://formsubmit.co/ajax/$targetRecipient'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
+      Uri.parse(cashewSheetUrl),
       body: jsonEncode({
-        'subject': 'Cashew Expense Report - $sheetName',
-        'message': sb.toString(),
-        '_subject': 'Cashew Expense Report - $sheetName',
+        'action': 'sendEmailReport',
+        'sheetName': sheetName,
+        'recipient': targetRecipient,
       }),
     );
 
     if (response.statusCode >= 400) {
       throw Exception('Failed to send email: ${response.statusCode} ${response.body}');
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (data['result'] != 'success') {
+      throw Exception(data['message'] ?? 'Failed to send email report.');
     }
   }
 }

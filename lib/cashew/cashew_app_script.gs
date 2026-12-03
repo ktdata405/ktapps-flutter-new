@@ -242,17 +242,17 @@ function doPost(e) {
         htmlBody += '<div style="padding:16px;">';
 
         for (var cat in catTotals) {
-          htmlBody += '<div style="display:flex;justify-content:space-between;padding:12px 14px;margin-bottom:8px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;"><span style="font-weight:700;color:#1e293b;">' + cat + '</span><span style="font-weight:800;color:#2563eb;">Rs. ' + catTotals[cat].toFixed(2) + '</span></div>';
+          htmlBody += '<div style="display:flex;justify-content:space-between;padding:12px 14px;margin-bottom:8px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;"><span style="font-weight:700;color:#1e293b;">' + cat + '</span><span style="font-weight:800;color:#2563eb;">Rs. ' + formatIndianNumber(catTotals[cat]) + '</span></div>';
         }
 
         htmlBody += '<div style="display:flex;margin-top:16px;border-radius:12px;overflow:hidden;font-weight:bold;">';
         htmlBody += '<div style="flex:3;background:#1e1b4b;color:#ffffff;padding:14px;font-size:13px;">TOTAL EXPENSES</div>';
-        htmlBody += '<div style="flex:2;background:#fde047;color:#000000;padding:14px;text-align:right;font-size:15px;font-weight:900;">Rs. ' + grandTotal.toFixed(2) + '</div>';
+        htmlBody += '<div style="flex:2;background:#fde047;color:#000000;padding:14px;text-align:right;font-size:15px;font-weight:900;">Rs. ' + formatIndianNumber(grandTotal) + '</div>';
         htmlBody += '</div>';
 
         htmlBody += '<div style="margin-top:10px;padding:14px;background:' + (balance >= 0 ? '#ecfdf5' : '#fef2f2') + ';border-radius:12px;border:1px solid ' + (balance >= 0 ? '#a7f3d0' : '#fecaca') + ';display:flex;justify-content:space-between;font-weight:bold;">';
         htmlBody += '<span style="color:' + (balance >= 0 ? '#047857' : '#dc2626') + ';font-size:12px;">REMAINING BALANCE</span>';
-        htmlBody += '<span style="color:' + (balance >= 0 ? '#047857' : '#dc2626') + ';font-size:15px;font-weight:900;">Rs. ' + balance.toFixed(2) + '</span>';
+        htmlBody += '<span style="color:' + (balance >= 0 ? '#047857' : '#dc2626') + ';font-size:15px;font-weight:900;">Rs. ' + formatIndianNumber(balance) + '</span>';
         htmlBody += '</div>';
 
         htmlBody += '</div></div></div>';
@@ -367,6 +367,17 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function formatIndianNumber(val) {
+  var parts = Number(val).toFixed(2).split('.');
+  var intPart = parts[0];
+  var decPart = parts[1];
+  if (intPart.length <= 3) return intPart + '.' + decPart;
+  var lastThree = intPart.substring(intPart.length - 3);
+  var rest = intPart.substring(0, intPart.length - 3);
+  var withCommas = rest.replace(new RegExp('\\B(?=(\\d{2})+(?!\\d))', 'g'), ',');
+  return withCommas + ',' + lastThree + '.' + decPart;
 }
 
 function doGet(e) {
@@ -548,4 +559,15 @@ function doGet(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function formatIndianNumber(val) {
+  var parts = Number(val).toFixed(2).split('.');
+  var intPart = parts[0];
+  var decPart = parts[1];
+  if (intPart.length <= 3) return intPart + '.' + decPart;
+  var lastThree = intPart.substring(intPart.length - 3);
+  var rest = intPart.substring(0, intPart.length - 3);
+  var withCommas = rest.replace(new RegExp('\\B(?=(\\d{2})+(?!\\d))', 'g'), ',');
+  return withCommas + ',' + lastThree + '.' + decPart;
 }

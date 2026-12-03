@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 // ── Shared API URL ──────────────────────────────────────────────────────────
 const cashewSheetUrl =
-    'https://script.google.com/macros/s/AKfycbxLgkRKU0lwnbvDBZToA5-iPqSt2F23nkAxLRuoy3H0JS3YNEOA-8uxeYiz5RkfdFcW6g/exec';
+    'https://script.google.com/macros/s/AKfycbwG2kc9_ff2obY6_L3RuJE8psHpt7orKzm_zBCRTUbZkre2JOFthzFFEfFaRIpo1oR33g/exec';
 
 // ── Shared Colors ────────────────────────────────────────────────────────────
 const cashewBgDark = Color(0xFF070D18);
@@ -38,3 +38,23 @@ const cashewCategories = [
   'Mutual Funds/Investments',
   'Lap EMI',
 ];
+
+// ── Number formatting extension ────────────────────────────────────────────
+extension CashewNumberFormat on double {
+  String toLocaleString() {
+    final formatted = toStringAsFixed(2);
+    final parts = formatted.split('.');
+    final intPart = parts[0];
+    final decPart = parts[1];
+
+    // Indian number formatting
+    if (intPart.length <= 3) return '$intPart.$decPart';
+    final lastThree = intPart.substring(intPart.length - 3);
+    final rest = intPart.substring(0, intPart.length - 3);
+    final withCommas = rest.replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{2})+$)'),
+      (m) => '${m[1]},',
+    );
+    return '$withCommas,$lastThree.$decPart';
+  }
+}

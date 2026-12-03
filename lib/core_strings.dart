@@ -107,7 +107,8 @@ class KtStrings {
   static const dashboard = 'Dashboard';
   static const portalUI = 'Portal UI';
   static const copyright =
-      'Copyright 2024 Thammineni Technologies. All rights reserved.';
+      'Copyright 2027 Thammineni Technologies. All rights reserved.';
+
   static const ktAppsUpper = 'KT APPS';
   static const milkBill = 'Milk Bill';
   static const rent = 'Rent';
@@ -269,7 +270,7 @@ class KtStrings {
 
   // Credit Card EMI Module
   static const emiTitle = 'EMI';
-  static const emiReportTitle = 'EMI Report';
+  static const emiReportTitle = 'EMI';
   static const ccTab = 'CC';
   static const loanTab = 'Loan';
   static const creditCardEmiTitle = emiTitle;
