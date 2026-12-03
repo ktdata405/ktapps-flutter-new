@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 // ── Shared API URL ──────────────────────────────────────────────────────────
 const cashewSheetUrl =
-    'https://script.google.com/macros/s/AKfycbwLCcfQaeObop2MsEe4U2vv55tLYSJogzyrMu6i00B6zQ118jng2jQAEGcAatN0dZZi1A/exec';
+    'https://script.google.com/macros/s/AKfycbxLgkRKU0lwnbvDBZToA5-iPqSt2F23nkAxLRuoy3H0JS3YNEOA-8uxeYiz5RkfdFcW6g/exec';
 
 // ── Shared Colors ────────────────────────────────────────────────────────────
 const cashewBgDark = Color(0xFF070D18);

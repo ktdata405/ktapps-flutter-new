@@ -111,11 +111,75 @@ class _CashewReportScreenState extends State<CashewReportScreen>
   final _scheduledAmountCtrl = TextEditingController();
   DateTime _scheduledDate = getIndiaTime();
 
+  // ── Email Report State & Logic ─────────────────────────────────────────────
+  bool _emailReportModalOpen = false;
+  String _emailTargetMonth = ktMonths[getIndiaTime().month - 1];
+  int _emailTargetYear = getIndiaTime().year;
+  final _emailRecipientCtrl = TextEditingController();
+
+  Map<String, double> _modalCategoryTotals = {};
+  double _modalGrandTotal = 0.0;
+  double _modalTotalIncome = 0.0;
+  bool _modalLoading = false;
+
+  void _changeEmailModalMonth(int offset) {
+    int mi = ktMonths.indexOf(_emailTargetMonth);
+    if (mi < 0) mi = getIndiaTime().month - 1;
+    int yr = _emailTargetYear;
+    mi += offset;
+    if (mi > 11) {
+      mi = 0;
+      yr++;
+    } else if (mi < 0) {
+      mi = 11;
+      yr--;
+    }
+    if (yr >= 2020 && yr <= getIndiaTime().year) {
+      setState(() {
+        _emailTargetMonth = ktMonths[mi];
+        _emailTargetYear = yr;
+      });
+      _fetchModalData();
+    }
+  }
+
+  Future<void> _fetchModalData() async {
+    setState(() => _modalLoading = true);
+    try {
+      final res = await _service.fetchReport(month: _emailTargetMonth, year: _emailTargetYear, fetchAll: false);
+      final rows = (res['data'] as List? ?? [])
+          .map((r) => CashewRecord.fromJson(r as Map<String, dynamic>))
+          .toList();
+      final totalIncome = double.tryParse(res['totalIncome']?.toString() ?? '0') ?? 0.0;
+      final Map<String, double> catTotals = {};
+      double grandTotal = 0.0;
+      for (final r in rows) {
+        final cat = r.category.isEmpty ? 'Uncategorized' : r.category;
+        catTotals[cat] = (catTotals[cat] ?? 0) + r.amount;
+        grandTotal += r.amount;
+      }
+      setState(() {
+        _modalCategoryTotals = catTotals;
+        _modalGrandTotal = grandTotal;
+        _modalTotalIncome = totalIncome;
+      });
+    } catch (e) {
+      debugPrint('Modal fetch error: $e');
+    } finally {
+      setState(() => _modalLoading = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _selectedMonth = ktMonths[getIndiaTime().month - 1];
     _fetchReport();
+    _checkMonthlyAutoEmail();
+    SharedPreferences.getInstance().then((prefs) {
+      final savedEmail = prefs.getString('cashew_report_recipient_email') ?? 'ktdata405@gmail.com';
+      _emailRecipientCtrl.text = savedEmail;
+    });
   }
 
   @override
@@ -124,6 +188,7 @@ class _CashewReportScreenState extends State<CashewReportScreen>
     _scheduledDescCtrl.dispose();
     _scheduledAmountCtrl.dispose();
     _incomeCtrl.dispose();
+    _emailRecipientCtrl.dispose();
     super.dispose();
   }
 
@@ -1120,6 +1185,7 @@ class _CashewReportScreenState extends State<CashewReportScreen>
           if (_categoryTxnOpen) _buildCategoryTxnModal(),
           if (_missedDatesOpen) _buildMissedDatesModal(),
           if (_addScheduledOpen) _buildAddScheduledModal(),
+          if (_emailReportModalOpen) _buildEmailReportModal(),
         ],
       ),
       floatingActionButton:
@@ -1211,6 +1277,19 @@ class _CashewReportScreenState extends State<CashewReportScreen>
           ktHeaderIcon(
             Icons.download_for_offline_outlined,
             () => setState(() => _exportOptionsOpen = true),
+            context: context,
+          ),
+          const SizedBox(width: 6),
+          ktHeaderIcon(
+            Icons.email_outlined,
+            () {
+              setState(() {
+                _emailTargetMonth = _selectedMonth.isNotEmpty && _selectedMonth != 'All' ? _selectedMonth : ktMonths[getIndiaTime().month - 1];
+                _emailTargetYear = _selectedYear;
+                _emailReportModalOpen = true;
+              });
+              _fetchModalData();
+            },
             context: context,
           ),
           const SizedBox(width: 6),
@@ -4922,6 +5001,497 @@ class _CashewReportScreenState extends State<CashewReportScreen>
       ),
     );
   }
+
+  // ── Auto Email & Email Report Methods ──────────────────────────────────────
+  Future<void> _checkMonthlyAutoEmail() async {
+    try {
+      final now = getIndiaTime();
+      if (now.day >= 5) {
+        int prevMonthIdx = now.month - 2;
+        int prevYear = now.year;
+        if (prevMonthIdx < 0) {
+          prevMonthIdx = 11;
+          prevYear--;
+        }
+        final monthStr = ktMonths[prevMonthIdx];
+        final prefs = await SharedPreferences.getInstance();
+        final sentKey = 'cashew_auto_email_sent_${monthStr}_$prevYear';
+        final alreadySent = prefs.getBool(sentKey) ?? false;
+
+        if (!alreadySent) {
+          await _service.sendEmailReport(monthStr, prevYear, 'ktdata405@gmail.com');
+          await prefs.setBool(sentKey, true);
+          debugPrint('Automated monthly expense report for $monthStr $prevYear sent successfully to ktdata405@gmail.com');
+        }
+      }
+    } catch (e) {
+      debugPrint('Auto email check error: $e');
+    }
+  }
+
+  void _showAutoEmailPrompt(String month, int year) {
+    // Kept for backward compatibility or optional notification if needed
+  }
+
+  Future<void> _sendEmailReportAction() async {
+    final recipient = _emailRecipientCtrl.text.trim().isEmpty ? 'ktdata405@gmail.com' : _emailRecipientCtrl.text.trim();
+    setState(() => _modalLoading = true);
+    try {
+      await _service.sendEmailReport(_emailTargetMonth, _emailTargetYear, recipient);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('cashew_auto_email_sent_${_emailTargetMonth}_$_emailTargetYear', true);
+      await prefs.setString('cashew_report_recipient_email', recipient);
+      if (mounted) {
+        ktShowCustomToast(context, 'Email sent successfully to $recipient');
+        setState(() => _emailReportModalOpen = false);
+      }
+    } catch (e) {
+      if (mounted) {
+        ktShowCustomToast(context, 'Failed to send email: $e');
+      }
+    } finally {
+      setState(() => _modalLoading = false);
+    }
+  }
+
+  Future<void> _exportVisualReportCard() async {
+    try {
+      final pdf = pw.Document();
+      pdf.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          build: (pw.Context context) {
+            return pw.Center(
+              child: pw.Container(
+                width: 450,
+                padding: const pw.EdgeInsets.all(5),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.white,
+                  borderRadius: pw.BorderRadius.circular(20),
+                  border: pw.Border.all(color: PdfColors.grey300, width: 1),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  mainAxisSize: pw.MainAxisSize.min,
+                  children: [
+                    pw.Container(
+                      width: double.infinity,
+                      padding: const pw.EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                      decoration: pw.BoxDecoration(
+                        color: const PdfColor.fromInt(0xFF1E1B4B),
+                        borderRadius: pw.BorderRadius.circular(12),
+                      ),
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.center,
+                        children: [
+                          pw.Text(
+                            'EXPENSES SUMMARY',
+                            style: pw.TextStyle(
+                              fontSize: 20,
+                              fontWeight: pw.FontWeight.bold,
+                              color: PdfColors.white,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                          pw.SizedBox(height: 6),
+                          pw.Text(
+                            'Period: $_emailTargetMonth $_emailTargetYear',
+                            style: pw.TextStyle(
+                              fontSize: 12,
+                              color: PdfColors.white,
+                              fontWeight: pw.FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(height: 20),
+                    if (_modalCategoryTotals.isEmpty)
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.all(20),
+                        child: pw.Center(child: pw.Text('No expenses recorded', style: const pw.TextStyle(color: PdfColors.grey600))),
+                      )
+                    else
+                      ..._modalCategoryTotals.entries.map((e) => pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        margin: const pw.EdgeInsets.only(bottom: 8),
+                        decoration: pw.BoxDecoration(
+                          color: const PdfColor.fromInt(0xFFF8FAFC),
+                          borderRadius: pw.BorderRadius.circular(8),
+                          border: pw.Border.all(color: PdfColors.grey200, width: 0.5),
+                        ),
+                        child: pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text(
+                              e.key,
+                              style: pw.TextStyle(
+                                fontSize: 13,
+                                fontWeight: pw.FontWeight.bold,
+                                color: const PdfColor.fromInt(0xFF1E293B),
+                              ),
+                            ),
+                            pw.Text(
+                              'Rs. ${e.value.toStringAsFixed(2)}',
+                              style: pw.TextStyle(
+                                fontSize: 13,
+                                fontWeight: pw.FontWeight.bold,
+                                color: const PdfColor.fromInt(0xFF2563EB),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )),
+                    pw.SizedBox(height: 12),
+                    pw.Row(
+                      children: [
+                        pw.Expanded(
+                          flex: 3,
+                          child: pw.Container(
+                            padding: const pw.EdgeInsets.all(14),
+                            decoration: const pw.BoxDecoration(
+                              color: PdfColor.fromInt(0xFF047857),
+                              borderRadius: pw.BorderRadius.horizontal(left: pw.Radius.circular(12)),
+                            ),
+                            child: pw.Text(
+                              'REMAINING BALANCE',
+                              style: pw.TextStyle(
+                                fontSize: 12,
+                                fontWeight: pw.FontWeight.bold,
+                                color: PdfColors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                        pw.Expanded(
+                          flex: 2,
+                          child: pw.Container(
+                            padding: const pw.EdgeInsets.all(14),
+                            alignment: pw.Alignment.centerRight,
+                            decoration: const pw.BoxDecoration(
+                              color: PdfColor.fromInt(0xFF86EFAC),
+                              borderRadius: pw.BorderRadius.horizontal(right: pw.Radius.circular(12)),
+                            ),
+                            child: pw.Text(
+                              'Rs. ${(_modalTotalIncome - _modalGrandTotal).toStringAsFixed(2)}',
+                              style: pw.TextStyle(
+                                fontSize: 14,
+                                fontWeight: pw.FontWeight.bold,
+                                color: PdfColors.black,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+
+      final bytes = await pdf.save();
+      await Printing.sharePdf(bytes: bytes, filename: 'expenses_summary_${_emailTargetMonth}_$_emailTargetYear.pdf');
+    } catch (e) {
+      _showAlert('Error', 'Failed to generate visual report card: $e', isError: true);
+    }
+  }
+
+  Widget _buildEmailReportModal() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final years = List.generate(getIndiaTime().year - 2019, (i) => getIndiaTime().year - i);
+
+    return GestureDetector(
+      onTap: () => setState(() => _emailReportModalOpen = false),
+      child: Container(
+        color: Colors.black.withValues(alpha: 0.8),
+        child: Center(
+          child: GestureDetector(
+            onTap: () {},
+            child: Container(
+              width: MediaQuery.of(context).size.width - 32,
+              constraints: const BoxConstraints(maxWidth: 520, maxHeight: 720),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: cashewBorderWhite8),
+              ),
+              child: Column(
+                children: [
+                  // Modal Title Bar
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.email_outlined, color: cashewPrimary, size: 22),
+                            SizedBox(width: 10),
+                            Text('Email Expense Report', style: TextStyle(color: cashewTextWhite, fontSize: 18, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                        GestureDetector(
+                          onTap: () => setState(() => _emailReportModalOpen = false),
+                          child: const Icon(Icons.close, color: cashewTextGray500, size: 20),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, color: cashewBorderWhite5),
+                  // Month / Year Navigation Header (like reports)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          tooltip: 'Previous Month',
+                          onPressed: () => _changeEmailModalMonth(-1),
+                          icon: const Icon(Icons.chevron_left_rounded, color: cashewPrimary),
+                        ),
+                        Row(
+                          children: [
+                            DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _emailTargetMonth,
+                                dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 14, fontWeight: FontWeight.bold),
+                                items: ktMonths.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setState(() => _emailTargetMonth = v);
+                                    _fetchModalData();
+                                  }
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            DropdownButtonHideUnderline(
+                              child: DropdownButton<int>(
+                                value: _emailTargetYear,
+                                dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 14, fontWeight: FontWeight.bold),
+                                items: years.map((y) => DropdownMenuItem(value: y, child: Text('$y'))).toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setState(() => _emailTargetYear = v);
+                                    _fetchModalData();
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        IconButton(
+                          tooltip: 'Next Month',
+                          onPressed: () => _changeEmailModalMonth(1),
+                          icon: const Icon(Icons.chevron_right_rounded, color: cashewPrimary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, color: cashewBorderWhite5),
+                  // Recipient field
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('RECIPIENT EMAIL', style: TextStyle(color: cashewTextGray400, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1)),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _emailRecipientCtrl,
+                          style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 13),
+                          decoration: InputDecoration(
+                            hintText: 'ktdata405@gmail.com',
+                            filled: true,
+                            fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                            prefixIcon: const Icon(Icons.mail_outline_rounded, color: cashewPrimary, size: 18),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Expense Summary Template Card (Image 2 style)
+                  Expanded(
+                    child: _modalLoading
+                        ? const Center(child: CircularProgressIndicator())
+                        : SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: cashewBorderWhite8),
+                              ),
+                              child: Column(
+                                children: [
+                                  // Dark Blue Banner Header
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFF1E1B4B),
+                                      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        const Text('EXPENSES SUMMARY', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+                                        const SizedBox(height: 4),
+                                        Text('Period: $_emailTargetMonth $_emailTargetYear', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+                                      ],
+                                    ),
+                                  ),
+                                  // Category Breakdowns
+                                  Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      children: [
+                                        if (_modalCategoryTotals.isEmpty)
+                                          const Padding(
+                                            padding: EdgeInsets.all(20),
+                                            child: Text('No expenses recorded for this period.', style: TextStyle(color: cashewTextGray400, fontSize: 12)),
+                                          )
+                                        else
+                                          ..._modalCategoryTotals.entries.map((e) => Container(
+                                            margin: const EdgeInsets.only(bottom: 8),
+                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                            decoration: BoxDecoration(
+                                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(color: cashewBorderWhite8),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(e.key, style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 13, fontWeight: FontWeight.w700)),
+                                                Text('₹${e.value.toStringAsFixed(2)}', style: const TextStyle(color: cashewPrimary, fontSize: 13, fontWeight: FontWeight.w800)),
+                                              ],
+                                            ),
+                                          )),
+                                      ],
+                                    ),
+                                  ),
+                                  // Total Box (Dark Blue left, Yellow right)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          flex: 3,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(14),
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFF1E1B4B),
+                                              borderRadius: BorderRadius.horizontal(left: Radius.circular(12)),
+                                            ),
+                                            child: const Text('TOTAL EXPENSES', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(14),
+                                            alignment: Alignment.centerRight,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFFFDE047),
+                                              borderRadius: BorderRadius.horizontal(right: Radius.circular(12)),
+                                            ),
+                                            child: Text('₹${_modalGrandTotal.toStringAsFixed(2)}', style: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w900)),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  // Remaining Balance Card (Green background with black value)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          flex: 3,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(14),
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFF047857),
+                                              borderRadius: BorderRadius.horizontal(left: Radius.circular(12)),
+                                            ),
+                                            child: const Text('REMAINING BALANCE', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(14),
+                                            alignment: Alignment.centerRight,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFF86EFAC),
+                                              borderRadius: BorderRadius.horizontal(right: Radius.circular(12)),
+                                            ),
+                                            child: Text('₹${(_modalTotalIncome - _modalGrandTotal).toStringAsFixed(2)}', style: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w900)),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                  ),
+                  // Footer Action Buttons
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                      border: Border(top: BorderSide(color: cashewBorderWhite8)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: cashewPrimary),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          onPressed: _exportVisualReportCard,
+                          icon: const Icon(Icons.image_outlined, color: cashewPrimary, size: 16),
+                          label: const Text('Share Card', style: TextStyle(color: cashewPrimary, fontWeight: FontWeight.bold, fontSize: 12)),
+                        ),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: cashewPrimary,
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          onPressed: _modalLoading ? null : _sendEmailReportAction,
+                          icon: _modalLoading
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              : const Icon(Icons.send_rounded, color: Colors.white, size: 16),
+                          label: Text(_modalLoading ? 'Sending...' : 'Send Email', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+
 }
 
 // ── Background glow widget ─────────────────────────────────────────────────

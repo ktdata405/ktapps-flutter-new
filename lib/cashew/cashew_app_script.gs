@@ -198,6 +198,78 @@ function doPost(e) {
           .setMimeType(ContentService.MimeType.JSON);
       }
 
+      // Handle sendEmailReport action
+      if (data.action === 'sendEmailReport') {
+        var targetSheetName = normalizeSheetName(data.sheetName);
+        var sheet = doc.getSheetByName(targetSheetName);
+        var expenses = [];
+        var totalIncome = 0;
+        if (sheet) {
+          var monthlyColumnMap = getSheetColumnMap(sheet, false);
+          var dataValues = sheet.getDataRange().getValues();
+          for (var i = 1; i < dataValues.length; i++) {
+            var row = dataValues[i];
+            if (!row[1] && !row[2] && !row[3]) continue;
+            var amount = parseFloat(row[3]);
+            if (isNaN(amount)) amount = 0;
+            expenses.push({
+              category: row[1],
+              amount: amount
+            });
+          }
+          totalIncome = parseFloat(sheet.getRange("G1").getValue()) || 0;
+        }
+
+        var recipient = data.recipient || 'ktdata405@gmail.com';
+        var subject = 'Cashew Expense Report - ' + targetSheetName;
+
+        var catTotals = {};
+        var grandTotal = 0;
+        for (var i = 0; i < expenses.length; i++) {
+          var cat = expenses[i].category || 'Uncategorized';
+          catTotals[cat] = (catTotals[cat] || 0) + expenses[i].amount;
+          grandTotal += expenses[i].amount;
+        }
+
+        var balance = totalIncome - grandTotal;
+
+        var htmlBody = '<div style="font-family:Arial,sans-serif;padding:20px;background:#f8fafc;color:#0f172a;">';
+        htmlBody += '<div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.05);">';
+        htmlBody += '<div style="background:#1e1b4b;color:#ffffff;padding:20px;text-align:center;">';
+        htmlBody += '<h2 style="margin:0;font-size:20px;font-weight:900;letter-spacing:1px;">EXPENSES SUMMARY</h2>';
+        htmlBody += '<p style="margin:6px 0 0;color:#cbd5e1;font-size:12px;font-weight:bold;">Period: ' + targetSheetName + '</p>';
+        htmlBody += '</div>';
+        htmlBody += '<div style="padding:16px;">';
+
+        for (var cat in catTotals) {
+          htmlBody += '<div style="display:flex;justify-content:space-between;padding:12px 14px;margin-bottom:8px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;"><span style="font-weight:700;color:#1e293b;">' + cat + '</span><span style="font-weight:800;color:#2563eb;">Rs. ' + catTotals[cat].toFixed(2) + '</span></div>';
+        }
+
+        htmlBody += '<div style="display:flex;margin-top:16px;border-radius:12px;overflow:hidden;font-weight:bold;">';
+        htmlBody += '<div style="flex:3;background:#1e1b4b;color:#ffffff;padding:14px;font-size:13px;">TOTAL EXPENSES</div>';
+        htmlBody += '<div style="flex:2;background:#fde047;color:#000000;padding:14px;text-align:right;font-size:15px;font-weight:900;">Rs. ' + grandTotal.toFixed(2) + '</div>';
+        htmlBody += '</div>';
+
+        htmlBody += '<div style="margin-top:10px;padding:14px;background:' + (balance >= 0 ? '#ecfdf5' : '#fef2f2') + ';border-radius:12px;border:1px solid ' + (balance >= 0 ? '#a7f3d0' : '#fecaca') + ';display:flex;justify-content:space-between;font-weight:bold;">';
+        htmlBody += '<span style="color:' + (balance >= 0 ? '#047857' : '#dc2626') + ';font-size:12px;">REMAINING BALANCE</span>';
+        htmlBody += '<span style="color:' + (balance >= 0 ? '#047857' : '#dc2626') + ';font-size:15px;font-weight:900;">Rs. ' + balance.toFixed(2) + '</span>';
+        htmlBody += '</div>';
+
+        htmlBody += '</div></div></div>';
+
+        var pdfBlob = HtmlService.createHtmlOutput(htmlBody).getBlob().getAs('application/pdf').setName('Cashew_Report_' + targetSheetName.replace(' ', '_') + '.pdf');
+
+        MailApp.sendEmail({
+          to: recipient,
+          subject: subject,
+          htmlBody: '<p>Please find attached your Cashew Expense Report PDF card for <b>' + targetSheetName + '</b>.</p>',
+          attachments: [pdfBlob]
+        });
+
+        return ContentService.createTextOutput(JSON.stringify({ 'result': 'success', 'message': 'Email sent successfully with PDF report card to ' + recipient }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
       // Regular Cashew / Monthly sheet actions below...
       if (data.action === 'setIncome') {
         var targetSheetName = normalizeSheetName(data.sheetName);
