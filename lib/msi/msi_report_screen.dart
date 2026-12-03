@@ -77,6 +77,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     'ssa_account': ['ssa_account', 'ssa', 'Sukanya Samriddhi Account (SSA)'],
     'nps_tier1': ['nps_tier1', 'NPS TIER1', 'NPS Tier - 1'],
     'nps_tier2': ['nps_tier2', 'NPS TIER2', 'NPS Tier - 2'],
+    'nsc_account': ['nsc_account', 'nsc', 'National Savings Certificate (NSC)'],
     'ind_jio_flexi': ['ind_jio_flexi', 'JioBlackRock Flexi Cap Fund'],
     'ind_bandhan_small': ['ind_bandhan_small', 'Bandhan Small Cap Fund'],
     'ind_ntpc_green': ['ind_ntpc_green', 'NTPC Green Stock'],
@@ -133,6 +134,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       'ssa_account',
       'nps_tier1',
       'nps_tier2',
+      'nsc_account',
     ]),
     'nj': _Platform('NJ Wealth', Icons.work, 270, [
       'nj_dsp_midcap',
@@ -206,6 +208,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       'ssa_account': 'SSA',
       'nps_tier1': 'NPS TIER1',
       'nps_tier2': 'NPS TIER2',
+      'nsc_account': 'NSC',
       'ind_jio_flexi': 'Jio Flexi',
       'ind_bandhan_small': 'Bandhan Small',
       'ind_ntpc_green': 'NTPC Green',
@@ -249,7 +252,14 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
           list
               .whereType<Map>()
               .map((e) => _normalize(Map<String, dynamic>.from(e)))
-              .where((e) => e['month'] != null && e['year'] != null)
+              .map((e) {
+                if (e['month'] == null || e['year'] == null) {
+                  final now = DateTime.now();
+                  e['month'] ??= ktMonths[now.month - 1];
+                  e['year'] ??= now.year.toString();
+                }
+                return e;
+              })
               .toList();
 
       final allPlatforms = {..._platformsKalyan, ..._platformsLayan};
@@ -398,37 +408,70 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     String? normMonth(dynamic m) {
       if (m == null) return null;
       if (m is int && m >= 1 && m <= 12) return ktMonths[m - 1];
+      final parsedInt = int.tryParse(m.toString().trim());
+      if (parsedInt != null && parsedInt >= 1 && parsedInt <= 12) {
+        return ktMonths[parsedInt - 1];
+      }
       final s = m.toString().toLowerCase().trim();
+      for (final km in ktMonths) {
+        if (s.contains(km.toLowerCase())) {
+          return km;
+        }
+      }
       final lettersOnly = s.replaceAll(RegExp(r'[^a-z]'), '');
       if (lettersOnly.length >= 3) {
         final prefix = lettersOnly.substring(0, 3);
         for (final km in ktMonths) {
-          if (km.toLowerCase() == prefix) {
+          if (km.toLowerCase().startsWith(prefix)) {
             return km;
           }
         }
+      }
+      final dt = DateTime.tryParse(m.toString());
+      if (dt != null) {
+        return ktMonths[dt.month - 1];
       }
       return null;
     }
 
     String? normYear(dynamic y) {
       if (y == null) return null;
+      if (y is int && y >= 2000 && y <= 2100) return y.toString();
       final match = RegExp(r'\b(20\d{2})\b').firstMatch(y.toString().trim());
-      return match?.group(1);
+      if (match != null) return match.group(1);
+      final match2 = RegExp(r'\b(19\d{2})\b').firstMatch(y.toString().trim());
+      if (match2 != null) return match2.group(1);
+      final dt = DateTime.tryParse(y.toString());
+      if (dt != null) {
+        return dt.year.toString();
+      }
+      return null;
     }
 
-    final rawMonth =
+    var rawMonth =
         find('month') ??
         find('Month') ??
         find('MONTH') ??
         find('Period') ??
         find('PERIOD');
-    final rawYear =
+    var rawYear =
         find('year') ??
         find('Year') ??
         find('YEAR') ??
         find('Period') ??
         find('PERIOD');
+
+    if (rawMonth == null || rawYear == null) {
+      final ts = find('timestamp') ?? find('Timestamp') ?? find('savedAt') ?? find('date') ?? find('Date');
+      if (ts != null) {
+        final dt = DateTime.tryParse(ts.toString());
+        if (dt != null) {
+          rawMonth ??= dt.month;
+          rawYear ??= dt.year;
+        }
+      }
+    }
+
     final out = <String, dynamic>{
       'month': normMonth(rawMonth),
       'year': normYear(rawYear),

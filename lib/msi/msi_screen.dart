@@ -45,6 +45,7 @@ class _MsiScreenState extends State<MsiScreen> {
       'nps_tier2': 0,
       'ssa_account': 2500,
       'ppf_account': 10000,
+      'nsc_account': 0,
     },
     'Layan': {'ind_jio_flexi': 0, 'ind_bandhan_small': 0, 'ind_ntpc_green': 0},
   };
@@ -100,6 +101,7 @@ class _MsiScreenState extends State<MsiScreen> {
           _FieldItem('nps_tier2', 'NPS Tier - 2'),
           _FieldItem('ssa_account', 'Sukanya Samriddhi Account (SSA)'),
           _FieldItem('ppf_account', 'PPF'),
+          _FieldItem('nsc_account', 'National Savings Certificate (NSC)'),
         ],
       ),
       _FieldSpec(
@@ -141,6 +143,8 @@ class _MsiScreenState extends State<MsiScreen> {
     'power_grid': 'coin_power_grid',
     'ssa': 'ssa_account',
     'ppf': 'ppf_account',
+    'nsc': 'nsc_account',
+    'nsc_account': 'nsc_account',
   };
 
   @override
