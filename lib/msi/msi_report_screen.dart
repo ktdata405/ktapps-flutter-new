@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../core_constants.dart';
@@ -16,6 +17,7 @@ class MsiReportScreen extends StatefulWidget {
 
 class _MsiReportScreenState extends State<MsiReportScreen> {
   late final _service = widget.service ?? MsiService();
+  Map<String, double> _xirrMap = {};
 
   static const _aliases = {
     'coin_quantum_liquid': [
@@ -235,7 +237,25 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
   Future<void> _fetch() async {
     setState(() => _loading = true);
     try {
-      dynamic data = await _service.fetchReport();
+      final results = await Future.wait([
+        _service.fetchReport(),
+        _service.fetchXirr().catchError((_) => {'data': []}),
+      ]);
+      final data = results[0];
+      final xirrData = results[1];
+
+      final List<dynamic> xList =
+          (xirrData is Map ? xirrData['data'] : xirrData) ?? [];
+      final map = <String, double>{};
+      for (final e in xList) {
+        if (e is Map) {
+          final k = e['key']?.toString() ?? '';
+          final x = double.tryParse(e['xirr']?.toString() ?? '') ?? 0.0;
+          if (k.isNotEmpty) map[k] = x;
+        }
+      }
+      _xirrMap = map;
+
       List<dynamic> list = [];
       if (data is Map) {
         list =
@@ -599,6 +619,15 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
                 ),
                 const SizedBox(width: 2),
                 IconButton(
+                  tooltip: 'Configure XIRR %',
+                  onPressed:
+                      () => Navigator.pushNamed(
+                        context,
+                        '/report/msi/xirr',
+                      ).then((_) => _fetch()),
+                  icon: const Icon(Icons.analytics_rounded),
+                ),
+                IconButton(
                   tooltip: 'Refresh report',
                   onPressed: _loading ? null : _fetch,
                   icon: const Icon(Icons.refresh),
@@ -666,13 +695,177 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       }
     }
 
+
+
+    double allTimeProjectedMf = 0;
+    double mfXirr = _xirrMap['mutual_funds'] ?? 12.0;
+
+    final stockKeys = {'coin_power_grid', 'ind_ntpc_green'};
+    final govtKeys = {
+      'ppf_account',
+      'ssa_account',
+      'nps_tier1',
+      'nps_tier2',
+      'nsc_account',
+    };
+
+    final stockInvMap = <String, double>{
+      'coin_power_grid': 0,
+      'ind_ntpc_green': 0,
+    };
+    final stockProjMap = <String, double>{
+      'coin_power_grid': 0,
+      'ind_ntpc_green': 0,
+    };
+
+    final govtInvMap = <String, double>{
+      'ppf_account': 0,
+      'ssa_account': 0,
+      'nps_tier1': 0,
+      'nps_tier2': 0,
+      'nsc_account': 0,
+    };
+    final govtProjMap = <String, double>{
+      'ppf_account': 0,
+      'ssa_account': 0,
+      'nps_tier1': 0,
+      'nps_tier2': 0,
+      'nsc_account': 0,
+    };
+
+    final now = DateTime.now();
+    final allPlatforms = {..._platformsKalyan, ..._platformsLayan};
+    final allKnownFields = allPlatforms.values.expand((p) => p.fields).toSet();
+
+    for (final r in rows) {
+      final mStr = r['month']?.toString() ?? 'Jan';
+      final yStr = r['year']?.toString() ?? '${now.year}';
+      final mIdx = ktMonths.indexOf(mStr);
+      final yearInt = int.tryParse(yStr) ?? now.year;
+      final monthInt = mIdx >= 0 ? mIdx + 1 : 1;
+
+      final contribDate = DateTime(yearInt, monthInt, 15);
+      final daysDiff = now.difference(contribDate).inDays;
+      final yearsElapsed = daysDiff > 0 ? daysDiff / 365.25 : 0.0;
+
+      for (final entry in allKnownFields) {
+        final amt = _num(r[entry]);
+        if (amt <= 0) continue;
+
+        if (stockKeys.contains(entry)) {
+          final rate = _xirrMap[entry] ?? _xirrMap['stocks'] ?? 12.0;
+          stockInvMap[entry] = (stockInvMap[entry] ?? 0) + amt;
+          stockProjMap[entry] =
+              (stockProjMap[entry] ?? 0) +
+              amt * math.pow(1 + rate / 100, yearsElapsed);
+        } else if (govtKeys.contains(entry)) {
+          final defaultRate =
+              entry.contains('ppf')
+                  ? 7.1
+                  : entry.contains('nsc')
+                      ? 7.7
+                      : entry.contains('ssa')
+                          ? 8.2
+                          : 10.0;
+          final rate =
+              _xirrMap[entry] ?? _xirrMap['govt_schemes'] ?? defaultRate;
+          govtInvMap[entry] = (govtInvMap[entry] ?? 0) + amt;
+          govtProjMap[entry] =
+              (govtProjMap[entry] ?? 0) +
+              amt * math.pow(1 + rate / 100, yearsElapsed);
+        } else {
+          allTimeProjectedMf += amt * math.pow(1 + mfXirr / 100, yearsElapsed);
+        }
+      }
+    }
+
+    final stockItems = <_ItemEstimate>[];
+    double stockTotalInv = 0, stockTotalProj = 0;
+    for (final key in stockKeys) {
+      final inv = stockInvMap[key] ?? 0;
+      final proj = stockProjMap[key] ?? 0;
+      final rate = _xirrMap[key] ?? _xirrMap['stocks'] ?? 12.0;
+      final name =
+          key == 'coin_power_grid' ? 'Power Grid Corp' : 'NTPC Green Stock';
+      stockItems.add(_ItemEstimate(name, inv, proj, rate));
+      stockTotalInv += inv;
+      stockTotalProj += proj;
+    }
+
+    final govtItems = <_ItemEstimate>[];
+    double govtTotalInv = 0, govtTotalProj = 0;
+    for (final key in govtKeys) {
+      final inv = govtInvMap[key] ?? 0;
+      final proj = govtProjMap[key] ?? 0;
+      final defaultRate =
+          key.contains('ppf')
+              ? 7.1
+              : key.contains('nsc')
+                  ? 7.7
+                  : key.contains('ssa')
+                      ? 8.2
+                      : 10.0;
+      final rate = _xirrMap[key] ?? _xirrMap['govt_schemes'] ?? defaultRate;
+      String name = 'Govt Scheme';
+      if (key == 'ppf_account') {
+        name = 'PPF';
+      } else if (key == 'ssa_account') {
+        name = 'SSA';
+      } else if (key == 'nps_tier1') {
+        name = 'NPS Tier - 1';
+      } else if (key == 'nps_tier2') {
+        name = 'NPS Tier - 2';
+      } else if (key == 'nsc_account') {
+        name = 'NSC';
+      }
+      govtItems.add(_ItemEstimate(name, inv, proj, rate));
+      govtTotalInv += inv;
+      govtTotalProj += proj;
+    }
+
+    double mfTotalInvested = rows.fold<double>(0, (sum, r) {
+      double m = 0;
+      for (final entry in allKnownFields) {
+        if (!stockKeys.contains(entry) && !govtKeys.contains(entry)) {
+          m += _num(r[entry]);
+        }
+      }
+      return sum + m;
+    });
+
+    final allTimeProjectedTotal =
+        allTimeProjectedMf + stockTotalProj + govtTotalProj;
+
     final summary = _JournalMargin(
       totalAmount: total,
+      projectedTotalAmount: allTimeProjectedTotal,
       currency: (amount) => _currency(amount),
       market: _showTotal ? _currency(other) : '••••',
       government: _showTotal ? _currency(government) : '••••',
+      marketProjected:
+          _showTotal
+              ? _currency(allTimeProjectedMf + stockTotalProj)
+              : '••••',
+      governmentProjected:
+          _showTotal
+              ? _currency(govtTotalProj)
+              : '••••',
       visible: _showTotal,
       onToggle: () => setState(() => _showTotal = !_showTotal),
+      onViewMore:
+          () => _showProjectedDetailsDialog(
+            context,
+            mfTotalInvested,
+            allTimeProjectedMf,
+            mfXirr,
+            stockItems,
+            stockTotalInv,
+            stockTotalProj,
+            govtItems,
+            govtTotalInv,
+            govtTotalProj,
+            allTimeProjectedTotal,
+          ),
       range:
           rows.isEmpty
               ? null
@@ -903,7 +1096,17 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
                 ),
                 LayoutBuilder(
                   builder: (_, constraints) {
-                    if (rows.isEmpty) return statement;
+                    if (rows.isEmpty) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          summary,
+                          const SizedBox(height: 20),
+                          statement,
+                        ],
+                      );
+                    }
+
                     if (constraints.maxWidth >= 810 &&
                         MediaQuery.textScalerOf(context).scale(16) <= 22) {
                       return Row(
@@ -1337,6 +1540,183 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
               ),
             ],
           ),
+    );
+  }
+
+  void _showProjectedDetailsDialog(
+    BuildContext context,
+    double mfInv,
+    double mfProj,
+    double mfRate,
+    List<_ItemEstimate> stockItems,
+    double stockInv,
+    double stockProj,
+    List<_ItemEstimate> govtItems,
+    double govtInv,
+    double govtProj,
+    double grandTotalProj,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder:
+          (sheetContext) => SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const JournalKicker('MSI Portfolio'),
+                            const JournalHeading(
+                              'Projected Portfolio Details',
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          Navigator.pushNamed(
+                            context,
+                            '/report/msi/xirr',
+                          ).then((_) => _fetch());
+                        },
+                        icon: const Icon(Icons.tune_rounded),
+                        tooltip: 'Configure XIRR %',
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 32),
+                  _detailSectionHeader(
+                    'Mutual Funds (${mfRate.toStringAsFixed(1)}%)',
+                  ),
+                  _detailRow(
+                    'All Mutual Funds',
+                    _currency(mfInv.round()),
+                    _currency(mfProj.round()),
+                  ),
+                  const SizedBox(height: 20),
+                  _detailSectionHeader('Stocks (Individual)'),
+                  for (final item in stockItems)
+                    _detailRow(
+                      '${item.name} (${item.rate.toStringAsFixed(1)}%)',
+                      _currency(item.invested.round()),
+                      _currency(item.projected.round()),
+                    ),
+                  const SizedBox(height: 8),
+                  _detailRow(
+                    'Stocks Total',
+                    _currency(stockInv.round()),
+                    _currency(stockProj.round()),
+                    bold: true,
+                  ),
+                  const SizedBox(height: 20),
+                  _detailSectionHeader('Government Schemes (Individual)'),
+                  for (final item in govtItems)
+                    _detailRow(
+                      '${item.name} (${item.rate.toStringAsFixed(1)}%)',
+                      _currency(item.invested.round()),
+                      _currency(item.projected.round()),
+                    ),
+                  const SizedBox(height: 8),
+                  _detailRow(
+                    'Govt. Schemes Total',
+                    _currency(govtInv.round()),
+                    _currency(govtProj.round()),
+                    bold: true,
+                  ),
+                  const Divider(height: 32),
+                  _detailRow(
+                    'Total Projected Valuation',
+                    '',
+                    _currency(grandTotalProj.round()),
+                    bold: true,
+                    color: scheme.primary,
+                    fontSize: 16,
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  Widget _detailSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Text(
+        title.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 1.1,
+          color: Colors.grey,
+        ),
+      ),
+    );
+  }
+
+  Widget _detailRow(
+    String label,
+    String invested,
+    String projected, {
+    bool bold = false,
+    Color? color,
+    double fontSize = 13,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: bold ? FontWeight.bold : FontWeight.w600,
+                color: color,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (invested.isNotEmpty)
+                Text(
+                  'Inv: $invested',
+                  style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+                ),
+              Text(
+                invested.isEmpty ? projected : 'Est: $projected',
+                style: TextStyle(
+                  fontSize: fontSize,
+                  fontWeight: bold ? FontWeight.w900 : FontWeight.bold,
+                  color: color ?? ktEmerald,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

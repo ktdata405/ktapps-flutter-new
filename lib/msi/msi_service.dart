@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 
 class MsiService {
   static const String msiEndpoint =
-      'https://script.google.com/macros/s/AKfycbwuurlrKcNBb_OR8AclTQYhY0MfsdqMeoStoR8gWEySgHR_jq5Y_UgV_BFLgnvkshoS/exec';
+      'https://script.google.com/macros/s/AKfycbycW7409Iysjw4MRRRm6yuxGRD_Uccmra0QLtNn_Sy9zY3QbeCDYEbKhbBKlfmLKubT/exec';
 
   Future<dynamic> fetchReport() async {
     final response = await http.get(Uri.parse('$msiEndpoint?action=getReport&t=${DateTime.now().millisecondsSinceEpoch}'));
@@ -30,6 +30,25 @@ class MsiService {
     );
     if (response.statusCode >= 400) {
       throw Exception('Failed to save MSI data');
+    }
+  }
+
+  Future<dynamic> fetchXirr() async {
+    final response = await http.get(Uri.parse('$msiEndpoint?action=getXirr&t=${DateTime.now().millisecondsSinceEpoch}'));
+    if (response.statusCode < 400) {
+      return jsonDecode(response.body);
+    }
+    throw Exception('Failed to fetch XIRR data');
+  }
+
+  Future<void> saveXirr(List<Map<String, dynamic>> items) async {
+    final response = await http.post(
+      Uri.parse(msiEndpoint),
+      headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: jsonEncode({'action': 'saveXirr', 'items': items}),
+    );
+    if (response.statusCode >= 400) {
+      throw Exception('Failed to save XIRR data');
     }
   }
 }

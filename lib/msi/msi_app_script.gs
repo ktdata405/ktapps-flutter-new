@@ -1,6 +1,7 @@
 /**
  * Google Apps Script for MSI (Monthly Savings Investment)
- * - Adds NSC column under Govt Schemes ('nsc_account')
+ * - Adds NSC column under Govt Schemes ('nsc_account') right after PPF if missing.
+ * - Supports XIRR configuration sheet ('MSI XIRR') for Funds, Stocks, and Govt Schemes.
  * - Edit functionality: checks if record for Month and Year (and User) exists; updates if existing, else saves new.
  */
 
@@ -11,6 +12,8 @@ function doGet(e) {
       return json(getReport_());
     } else if (action === 'getData') {
       return json(getData_(e.parameter));
+    } else if (action === 'getXirr') {
+      return json(getXirr_());
     }
     return json({ success: false, message: 'Unknown action' });
   } catch (err) {
@@ -27,7 +30,9 @@ function doPost(e) {
       data = e.parameter;
     }
     const action = data.action || 'add';
-    if (action === 'add' || action === 'update' || data.month) {
+    if (action === 'saveXirr') {
+      return json(saveXirr_(data));
+    } else if (action === 'add' || action === 'update' || data.month) {
       return json(upsertMsiRecord_(data));
     }
     return json({ success: false, message: 'Unknown action' });
@@ -38,9 +43,72 @@ function doPost(e) {
 
 function getActiveSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  // Keeps your active sheet or 'MSI Prod' as is without renaming or forcing new sheets
   let sh = ss.getSheetByName('MSI Prod') || ss.getActiveSheet();
   return sh;
+}
+
+function getXirrSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('MSI XIRR');
+  if (!sh) {
+    sh = ss.insertSheet('MSI XIRR');
+    sh.appendRow(['key', 'name', 'category', 'xirr', 'updatedAt']);
+    sh.getRange(1, 1, 1, 5).setFontWeight('bold').setBackground('#4F46E5').setFontColor('#FFFFFF');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function getXirr_() {
+  const sh = getXirrSheet_();
+  const rows = sh.getDataRange().getValues();
+  if (rows.length <= 1) return { success: true, data: [] };
+  const headers = rows[0].map(function(h) { return String(h).trim(); });
+  const data = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const obj = {};
+    for (let j = 0; j < headers.length; j++) {
+      if (headers[j]) obj[headers[j]] = r[j];
+    }
+    data.push(obj);
+  }
+  return { success: true, data: data };
+}
+
+function saveXirr_(p) {
+  const sh = getXirrSheet_();
+  let items = p.items;
+  if (typeof items === 'string') {
+    try { items = JSON.parse(items); } catch(e) { items = []; }
+  }
+  if (!Array.isArray(items)) {
+    throw new Error('Invalid XIRR items payload');
+  }
+  const rows = sh.getDataRange().getValues();
+  const timestamp = new Date().toISOString();
+
+  items.forEach(function(item) {
+    const key = String(item.key || '').trim();
+    const name = String(item.name || '').trim();
+    const category = String(item.category || '').trim();
+    const xirr = Number(item.xirr || 0);
+
+    let foundRow = -1;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]).trim() === key) {
+        foundRow = i + 1;
+        break;
+      }
+    }
+    const rowValues = [key, name, category, xirr, timestamp];
+    if (foundRow !== -1) {
+      sh.getRange(foundRow, 1, 1, rowValues.length).setValues([rowValues]);
+    } else {
+      sh.appendRow(rowValues);
+    }
+  });
+  return { success: true, message: 'XIRR saved successfully' };
 }
 
 function ensureHeaders_(sh, requiredHeaders) {
@@ -49,11 +117,32 @@ function ensureHeaders_(sh, requiredHeaders) {
     return;
   }
   const headers = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(String);
-  const missing = requiredHeaders.filter(function(h) {
-    return headers.indexOf(h) === -1 && headers.indexOf(h.toLowerCase()) === -1;
+  const lowerHeaders = headers.map(function(h) { return h.toLowerCase().trim(); });
+
+  const hasNsc = lowerHeaders.some(function(h) {
+    return h === 'nsc' || h === 'nsc_account' || h.indexOf('national savings certificate') !== -1;
   });
-  if (missing.length > 0) {
-    sh.getRange(1, headers.length + 1, 1, missing.length).setValues([missing]);
+
+  if (!hasNsc) {
+    let ppfIndex = -1;
+    for (let i = 0; i < lowerHeaders.length; i++) {
+      if (lowerHeaders[i] === 'ppf' || lowerHeaders[i] === 'ppf_account') {
+        ppfIndex = i + 1; // 1-based column index
+        break;
+      }
+    }
+    if (ppfIndex !== -1) {
+      sh.insertColumnAfter(ppfIndex);
+      sh.getRange(1, ppfIndex + 1).setValue('nsc_account');
+      sh.getRange(1, ppfIndex + 1).setFontWeight('bold');
+    } else {
+      const missing = requiredHeaders.filter(function(h) {
+        return headers.indexOf(h) === -1 && headers.indexOf(h.toLowerCase()) === -1;
+      });
+      if (missing.length > 0) {
+        sh.getRange(1, headers.length + 1, 1, missing.length).setValues([missing]);
+      }
+    }
   }
 }
 

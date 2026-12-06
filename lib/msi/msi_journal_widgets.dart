@@ -3,19 +3,24 @@ part of 'msi_report_screen.dart';
 class _JournalMargin extends StatelessWidget {
   const _JournalMargin({
     required this.totalAmount,
+    required this.projectedTotalAmount,
     required this.currency,
     required this.market,
     required this.government,
+    required this.marketProjected,
+    required this.governmentProjected,
     required this.visible,
     required this.onToggle,
+    required this.onViewMore,
     this.range,
   });
-  final double totalAmount;
+  final double totalAmount, projectedTotalAmount;
   final String Function(num) currency;
-  final String market, government;
+  final String market, government, marketProjected, governmentProjected;
   final String? range;
   final bool visible;
   final VoidCallback onToggle;
+  final VoidCallback onViewMore;
 
   @override
   Widget build(BuildContext context) {
@@ -132,8 +137,24 @@ class _JournalMargin extends StatelessWidget {
                     ),
                   ),
                   if (visible) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Projected: ${currency(projectedTotalAmount.round())}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: foreground,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     Divider(
-                      height: 24,
+                      height: 20,
                       color: foreground.withValues(alpha: .2),
                     ),
                     _AmountLine(
@@ -145,6 +166,44 @@ class _JournalMargin extends StatelessWidget {
                       'Govt. schemes',
                       government,
                       foreground: foreground,
+                    ),
+                    Divider(
+                      height: 16,
+                      color: foreground.withOpacity(0.15),
+                    ),
+                    _AmountLine(
+                      'Funds & stocks (Proj.)',
+                      marketProjected,
+                      foreground: foreground,
+                    ),
+                    _AmountLine(
+                      'Govt. schemes (Proj.)',
+                      governmentProjected,
+                      foreground: foreground,
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: foreground,
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 0),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: onViewMore,
+                        icon: const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 14,
+                        ),
+                        label: const Text(
+                          'View More Projected',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                   if (range != null) ...[
@@ -533,4 +592,258 @@ class _JournalNotice extends StatelessWidget {
       FilledButton.tonal(onPressed: onPressed, child: Text(action)),
     ],
   );
+}
+
+class _ItemEstimate {
+  final String name;
+  final double invested;
+  final double projected;
+  final double rate;
+  _ItemEstimate(this.name, this.invested, this.projected, this.rate);
+}
+
+class _AllTimeProjectedMargin extends StatelessWidget {
+  const _AllTimeProjectedMargin({
+    required this.projectedTotal,
+    required this.currency,
+    required this.mutualFundsEst,
+    required this.mfRate,
+    required this.stockItems,
+    required this.stockTotalText,
+    required this.govtItems,
+    required this.govtTotalText,
+    required this.visible,
+    required this.onToggle,
+    required this.onConfigure,
+    this.range,
+  });
+  final double projectedTotal;
+  final String Function(num) currency;
+  final String mutualFundsEst;
+  final double mfRate;
+  final List<_ItemEstimate> stockItems;
+  final String stockTotalText;
+  final List<_ItemEstimate> govtItems;
+  final String govtTotalText;
+  final bool visible;
+  final VoidCallback onToggle;
+  final VoidCallback onConfigure;
+  final String? range;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = scheme.onSecondaryContainer;
+    final motionDuration =
+        MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 720);
+    return Material(
+      color: scheme.secondaryContainer,
+      borderRadius: BorderRadius.circular(18),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -22,
+              top: 42,
+              child: Icon(
+                Icons.trending_up_rounded,
+                size: 132,
+                color: foreground.withValues(alpha: .055),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: scheme.secondary, width: 4),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(18, 12, 16, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'ALL-TIME PROJECTED AMOUNT',
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelSmall?.copyWith(
+                            color: foreground.withValues(alpha: .7),
+                            letterSpacing: 1.45,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: onConfigure,
+                        tooltip: 'Configure XIRR %',
+                        color: foreground,
+                        icon: const Icon(Icons.tune_rounded, size: 18),
+                      ),
+                      IconButton(
+                        onPressed: onToggle,
+                        tooltip:
+                            visible
+                                ? 'Hide projected totals'
+                                : 'Show projected totals',
+                        color: foreground,
+                        icon: Icon(
+                          visible
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Semantics(
+                    label: visible ? null : 'Projected total hidden',
+                    excludeSemantics: !visible,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child:
+                          visible
+                              ? TweenAnimationBuilder<double>(
+                                key: ValueKey(projectedTotal),
+                                tween: Tween(begin: 0, end: projectedTotal),
+                                duration: motionDuration,
+                                curve: Curves.easeOutCubic,
+                                builder:
+                                    (context, amount, _) => FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        currency(amount.round()),
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.headlineMedium?.copyWith(
+                                          fontFamily: 'Georgia',
+                                          fontFamilyFallback: const ['serif'],
+                                          fontWeight: FontWeight.w600,
+                                          color: foreground,
+                                        ),
+                                      ),
+                                    ),
+                              )
+                              : Text(
+                                '••••',
+                                key: const ValueKey('hidden-alltime-projected'),
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.headlineMedium?.copyWith(
+                                  fontFamily: 'Georgia',
+                                  fontFamilyFallback: const ['serif'],
+                                  fontWeight: FontWeight.w600,
+                                  color: foreground,
+                                ),
+                              ),
+                    ),
+                  ),
+                  Text(
+                    'Projected value with XIRR applied',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: foreground.withValues(alpha: .72),
+                    ),
+                  ),
+                  if (visible) ...[
+                    Divider(
+                      height: 24,
+                      color: foreground.withValues(alpha: .2),
+                    ),
+                    _AmountLine(
+                      'All Mutual Funds (${mfRate.toStringAsFixed(1)}%)',
+                      mutualFundsEst,
+                      foreground: foreground,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'STOCKS (INDIVIDUAL)',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                        color: foreground.withValues(alpha: .6),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    for (final item in stockItems)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6, bottom: 2),
+                        child: _AmountLine(
+                          '${item.name} (${item.rate.toStringAsFixed(1)}%)',
+                          '${currency(item.invested.round())} (Est: ${currency(item.projected.round())})',
+                          foreground: foreground,
+                        ),
+                      ),
+                    _AmountLine(
+                      'Stocks Total',
+                      stockTotalText,
+                      bold: true,
+                      foreground: foreground,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'GOVERNMENT SCHEMES (INDIVIDUAL)',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                        color: foreground.withValues(alpha: .6),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    for (final item in govtItems)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6, bottom: 2),
+                        child: _AmountLine(
+                          '${item.name} (${item.rate.toStringAsFixed(1)}%)',
+                          '${currency(item.invested.round())} (Est: ${currency(item.projected.round())})',
+                          foreground: foreground,
+                        ),
+                      ),
+                    _AmountLine(
+                      'Govt. Schemes Total',
+                      govtTotalText,
+                      bold: true,
+                      foreground: foreground,
+                    ),
+                  ],
+                  if (range != null) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 14,
+                          color: foreground.withValues(alpha: .66),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            range!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(
+                              color: foreground.withValues(alpha: .72),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

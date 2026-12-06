@@ -145,6 +145,9 @@ class _MsiScreenState extends State<MsiScreen> {
     'ppf': 'ppf_account',
     'nsc': 'nsc_account',
     'nsc_account': 'nsc_account',
+    'NSC': 'nsc_account',
+    'National Savings Certificate (NSC)': 'nsc_account',
+    'national savings certificate (nsc)': 'nsc_account',
   };
 
   @override
@@ -210,7 +213,18 @@ class _MsiScreenState extends State<MsiScreen> {
     _year = (row['year'] ?? _year).toString();
     _loadDefaultsForUser(_user);
     for (final entry in row.entries) {
-      final key = _editMapping[entry.key] ?? entry.key;
+      final rawKey = entry.key.trim();
+      final lowKey = rawKey.toLowerCase();
+      String key = _editMapping[rawKey] ?? _editMapping[lowKey] ?? entry.key;
+      if (!_controllers.containsKey(key)) {
+        if (lowKey == 'nsc' || lowKey.contains('national savings certificate')) {
+          key = 'nsc_account';
+        } else if (lowKey == 'ppf') {
+          key = 'ppf_account';
+        } else if (lowKey == 'ssa') {
+          key = 'ssa_account';
+        }
+      }
       final ctrl = _controllers[key];
       if (ctrl == null) {
         continue;

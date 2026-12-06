@@ -38,6 +38,7 @@ import 'milk/milk_screen.dart';
 import 'milk/milk_report_screen.dart';
 import 'msi/msi_report_screen.dart';
 import 'msi/msi_screen.dart';
+import 'msi/msi_xirr_screen.dart';
 import 'rent/rent_entry_screen.dart';
 import 'rent/rent_report_screen.dart';
 import 'scan/scan_report_screen.dart';
@@ -205,6 +206,7 @@ class _KTAppsAppState extends State<KTAppsApp> {
         '/report/milk': (_) => const MilkReportScreen(),
         '/report/rent': (_) => const RentReportScreen(),
         '/report/msi': (_) => const MsiReportScreen(),
+        '/report/msi/xirr': (_) => const MsiXirrScreen(),
         '/report/debts': (_) => const DebtsReportScreen(),
         '/report/denominations': (_) => const DenominationsReportScreen(),
         '/report/loan': (_) => const LoanReportScreen(),
