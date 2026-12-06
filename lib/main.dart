@@ -3543,16 +3543,16 @@ class _SmartHomeLayoutWidgetState extends State<SmartHomeLayoutWidget> {
       'route': '/report/rent',
       'bgGradient': const LinearGradient(colors: [Color(0xFFEC4899), Color(0xFFBE185D)]),
       'isReport': true,
-    },
-    {
-      'id': 'report_loan',
-      'title': 'Loan',
+    },{
+      'id': 'report_cc_emi',
+      'title': 'EMI',
       'subtitle': 'Report',
-      'icon': Icons.account_balance,
-      'route': '/report/loan',
-      'bgGradient': const LinearGradient(colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)]),
+      'icon': Icons.credit_card_rounded,
+      'route': '/report/credit_card_emi',
+      'bgGradient': const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)]),
       'isReport': true,
     },
+
     {
       'id': 'report_debts',
       'title': 'Debts',
@@ -3599,12 +3599,12 @@ class _SmartHomeLayoutWidgetState extends State<SmartHomeLayoutWidget> {
       'isReport': true,
     },
     {
-      'id': 'report_cc_emi',
-      'title': 'EMI',
-      'subtitle': 'Report',
-      'icon': Icons.credit_card_rounded,
-      'route': '/report/credit_card_emi',
-      'bgGradient': const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)]),
+      'id': 'report_loan',
+      'title': 'Loan',
+      'subtitle': 'Old-Report',
+      'icon': Icons.account_balance,
+      'route': '/report/loan',
+      'bgGradient': const LinearGradient(colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)]),
       'isReport': true,
     },
   ];

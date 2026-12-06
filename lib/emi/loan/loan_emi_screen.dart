@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../core_constants.dart';
-import '../core_ui_utils.dart';
-import '../core_utils.dart';
-import 'emi_screen.dart';
-import 'emi_ui.dart';
+import '../../core_constants.dart';
+import '../../core_ui_utils.dart';
+import '../../core_utils.dart';
+import '../emi_screen.dart';
+import '../emi_ui.dart';
 import 'loan_emi_models.dart';
 import 'loan_emi_service.dart';
 

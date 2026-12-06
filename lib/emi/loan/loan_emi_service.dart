@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../cc_emi/cc_emi_service.dart';
+import '../cc/cc_service.dart';
 import 'loan_emi_models.dart';
 
 class LoanEmiService {

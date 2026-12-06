@@ -1,8 +1,8 @@
 import 'dart:math';
 
-import '../cc_emi/cc_emi_models.dart';
-import '../core_constants.dart';
-import '../core_utils.dart';
+import '../cc/cc_models.dart';
+import '../../core_constants.dart';
+import '../../core_utils.dart';
 
 enum LoanDetailField {
   propertyAddress('propertyAddress', KtStrings.propertyAddressLabel),
@@ -116,6 +116,8 @@ class LoanEmiPayment {
   const LoanEmiPayment({
     required this.id,
     required this.loanId,
+    this.loanType = '',
+    this.lender = '',
     required this.paymentDate,
     required this.principalPaid,
     required this.interestPaid,
@@ -125,6 +127,8 @@ class LoanEmiPayment {
 
   final String id;
   final String loanId;
+  final String loanType;
+  final String lender;
   final String paymentDate;
   final double principalPaid;
   final double interestPaid;
@@ -135,6 +139,8 @@ class LoanEmiPayment {
   factory LoanEmiPayment.fromJson(Map<String, dynamic> json) => LoanEmiPayment(
     id: json['id'] as String,
     loanId: json['loanId'] as String,
+    loanType: json['loanType'] as String? ?? '',
+    lender: json['lender'] as String? ?? '',
     paymentDate: json['paymentDate'] as String,
     principalPaid: _number(json['principalPaid']),
     interestPaid: _number(json['interestPaid']),
@@ -145,6 +151,8 @@ class LoanEmiPayment {
   Map<String, String> toParams() => {
     'id': id,
     'loanId': loanId,
+    'loanType': loanType,
+    'lender': lender,
     'paymentDate': paymentDate,
     'principalPaid': principalPaid.toString(),
     'interestPaid': interestPaid.toString(),

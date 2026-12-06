@@ -14,7 +14,7 @@ const LOAN_EMI_HEADERS = [
   'goldWeight', 'goldPurity', 'remarks', 'createdAt', 'updatedAt'
 ];
 const LOAN_EMI_PAYMENT_HEADERS = [
-  'id', 'loanId', 'paymentDate', 'principalPaid', 'interestPaid', 'amountPaid',
+  'id', 'loanId', 'loanType', 'lender', 'paymentDate', 'principalPaid', 'interestPaid', 'amountPaid',
   'paymentMode', 'remarks', 'createdAt'
 ];
 const LOAN_EMI_RATE_REVISION_HEADERS = [
@@ -111,9 +111,27 @@ function loanEmiJson_(data) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function loanEmiMigratePaymentSheet_(sheet, headers) {
+  const currentColumnCount = sheet.getLastColumn();
+  if (currentColumnCount === 0 || currentColumnCount >= headers.length) return;
+  const existing = sheet.getRange(1, 1, 1, currentColumnCount).getValues()[0];
+  const oldHeaders = ['id', 'loanId', 'paymentDate', 'principalPaid', 'interestPaid', 'amountPaid', 'paymentMode', 'remarks', 'createdAt'];
+  if (existing.length !== oldHeaders.length || oldHeaders.some((h, i) => h !== existing[i])) return;
+
+  sheet.insertColumnsAfter(2, 2);
+  const newCols = sheet.getRange(1, 3, 1, 2);
+  newCols.setNumberFormat('@');
+  newCols.setFontWeight('bold').setBackground('#8B5CF6').setFontColor('#FFFFFF');
+  newCols.setValues([['loanType', 'lender']]);
+  SpreadsheetApp.flush();
+}
+
 function loanEmiSheet_(spreadsheet, name, headers) {
   let sheet = spreadsheet.getSheetByName(name);
   if (!sheet) sheet = spreadsheet.insertSheet(name);
+  if (name === 'EMI Loan Payments') {
+    loanEmiMigratePaymentSheet_(sheet, headers);
+  }
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(headers);
     sheet.getRange(1, 1, 1, headers.length)
@@ -141,7 +159,6 @@ function loanEmiRows_(sheet, headers) {
         if (value instanceof Date) {
           value = Utilities.formatDate(value, 'Asia/Kolkata', 'dd/MMM/yyyy (EEE)');
         }
-        // IDs and accounts are always text, including manually entered cells.
         if (['id', 'loanId', 'accountNumber'].indexOf(header) !== -1) value = String(value);
         result[header] = value;
       });
@@ -200,7 +217,6 @@ function loanEmiFind_(rows, id) {
 function loanEmiWrite_(sheet, row, headers, record) {
   const values = headers.map(header => {
     const value = record[header] === undefined ? '' : record[header];
-    // Prevent user text from becoming a spreadsheet formula.
     return typeof value === 'string' && /^[=+@-]/.test(value) ? "'" + value : value;
   });
   const range = sheet.getRange(row, 1, 1, headers.length);
@@ -246,7 +262,7 @@ function loanEmiSave_(sheet, loans, payments, params) {
       ['createdAt', 'updatedAt'].indexOf(header) === -1)
       .every(header => String(existing[header] || '') === String(record[header] || ''));
     if (!identical) throw new Error('Loan id already exists with different data');
-    return { id: id }; // A retry must not create a duplicate.
+    return { id: id };
   }
   if (params.action === 'updateLoanEmi') {
     if (!existing) throw new Error('Loan not found');
@@ -384,6 +400,8 @@ function loanEmiPay_(sheet, loans, payments, params) {
   const interest = loanEmiMoney_(params.interestPaid, 'interestPaid', false);
   const record = {
     id: loanEmiText_(params.id, 'id', true), loanId: loan.id,
+    loanType: loan.loanType || '',
+    lender: loan.lender || '',
     paymentDate: date.text, principalPaid: principal, interestPaid: interest,
     amountPaid: Math.round((principal + interest) * 100) / 100,
     paymentMode: loanEmiText_(params.paymentMode, 'paymentMode', true),
@@ -429,6 +447,8 @@ function loanEmiPayBatch_(sheet, loans, payments, params) {
     if (date.date < start) throw new Error('Payment precedes disbursement');
     const record = {
       id: loanEmiText_(item.id, 'id', true), loanId: loan.id,
+      loanType: loan.loanType || '',
+      lender: loan.lender || '',
       paymentDate: date.text,
       principalPaid: loanEmiMoney_(item.principalPaid, 'principalPaid', true),
       interestPaid: loanEmiMoney_(item.interestPaid, 'interestPaid', false),
@@ -498,7 +518,7 @@ const EMI_CC_CONFIG = {
     loanAccountNumber: 'loanAccountNumber'
   },
   payments: {
-    id: 'id', emiRecordId: 'emiRecordId', emiNumber: 'emiNumber',
+    id: 'id', emiRecordId: 'emiRecordId', cardName: 'cardName', merchantName: 'merchantName', emiNumber: 'emiNumber',
     paymentDate: 'paymentDate', amountPaid: 'amountPaid',
     paymentMode: 'paymentMode', remarks: 'remarks'
   }
@@ -530,11 +550,29 @@ function emiJson_(data) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function ccEmiMigratePaymentSheet_(sheet, headers) {
+  const currentColumnCount = sheet.getLastColumn();
+  if (currentColumnCount === 0 || currentColumnCount >= headers.length) return;
+  const existing = sheet.getRange(1, 1, 1, currentColumnCount).getValues()[0];
+  const oldHeaders = ['id', 'emiRecordId', 'emiNumber', 'paymentDate', 'amountPaid', 'paymentMode', 'remarks'];
+  if (existing.length !== oldHeaders.length || oldHeaders.some((h, i) => h !== existing[i])) return;
+
+  sheet.insertColumnsAfter(2, 2);
+  const newCols = sheet.getRange(1, 3, 1, 2);
+  newCols.setNumberFormat('@');
+  newCols.setFontWeight('bold').setBackground('#8B5CF6').setFontColor('#FFFFFF');
+  newCols.setValues([['cardName', 'merchantName']]);
+  SpreadsheetApp.flush();
+}
+
 function ccEmiSheet_(spreadsheet, name, mapping) {
   const headers = Object.keys(mapping).map(key => mapping[key]);
   let sheet = spreadsheet.getSheetByName(name);
   if (sheet && name === EMI_CC_CONFIG.recordsSheet) {
     ccEmiMigrateRecordFields_(sheet, headers);
+  }
+  if (sheet && name === EMI_CC_CONFIG.paymentsSheet) {
+    ccEmiMigratePaymentSheet_(sheet, headers);
   }
   return loanEmiSheet_(spreadsheet, name, headers);
 }
@@ -608,7 +646,6 @@ function handleCcEmiRequest_(params) {
       result = ccEmiSave_(recordsSheet, records, params);
     } else if (action === 'deleteCcEmi') {
       const record = loanEmiFind_(records, params.id);
-      // Preserve the existing CC delete flow, including removing its history.
       for (let index = payments.length - 1; index >= 0; index--) {
         if (payments[index].emiRecordId === record.id) paymentsSheet.deleteRow(index + 2);
       }
@@ -688,6 +725,8 @@ function ccEmiPay_(recordsSheet, paymentsSheet, records, payments, params) {
   const record = loanEmiFind_(records, params.emiRecordId);
   const payment = {
     id: loanEmiText_(params.id, 'id', true), emiRecordId: record.id,
+    cardName: record.cardName || '',
+    merchantName: record.merchantName || '',
     emiNumber: ccEmiInteger_(params.emiNumber, 'emiNumber', 1, Number(record.tenureMonths)),
     paymentDate: loanEmiDate_(params.paymentDate, 'paymentDate').text,
     amountPaid: loanEmiMoney_(params.amountPaid, 'amountPaid', true),
@@ -700,8 +739,6 @@ function ccEmiPay_(recordsSheet, paymentsSheet, records, payments, params) {
       String(existing[key]) !== String(payment[key]))) {
       throw new Error('CC payment id already exists with different data');
     }
-    // Repair a count update if an earlier request wrote its payment but failed
-    // before updating the parent record.
   } else {
     if (record.status !== 'Active') throw new Error('CC EMI is not active');
     if (payment.emiNumber !== Number(record.emisPaid) + 1 ||
@@ -733,6 +770,8 @@ function ccEmiPayBatch_(recordsSheet, paymentsSheet, records, payments, params) 
     return {
       id: loanEmiText_(item.id, 'id', true),
       emiRecordId: record.id,
+      cardName: record.cardName || '',
+      merchantName: record.merchantName || '',
       emiNumber: ccEmiInteger_(item.emiNumber, 'emiNumber', 1, Number(record.tenureMonths)),
       paymentDate: loanEmiDate_(item.paymentDate, 'paymentDate').text,
       amountPaid: loanEmiMoney_(item.amountPaid, 'amountPaid', true),

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../cc_emi/cc_emi_models.dart';
-import '../cc_emi/cc_emi_report_screen.dart';
-import '../cc_emi/cc_emi_screen.dart';
+import 'cc/cc_models.dart';
+import 'cc/cc_report_screen.dart';
+import 'cc/cc_screen.dart';
 import '../core_constants.dart';
-import 'loan_emi_models.dart';
-import 'loan_emi_report_screen.dart';
-import 'loan_emi_screen.dart';
+import 'loan/loan_emi_models.dart';
+import 'loan/loan_emi_report_screen.dart';
+import 'loan/loan_emi_screen.dart';
 
 class EmiScreen extends StatefulWidget {
   const EmiScreen({

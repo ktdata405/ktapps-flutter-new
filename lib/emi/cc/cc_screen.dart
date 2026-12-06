@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../core_constants.dart';
-import '../core_ui_utils.dart';
-import '../core_utils.dart';
-import '../emi/emi_ui.dart';
-import 'cc_emi_models.dart';
-import 'cc_emi_service.dart';
+import '../../core_constants.dart';
+import '../../core_ui_utils.dart';
+import '../../core_utils.dart';
+import '../emi_ui.dart';
+import 'cc_models.dart';
+import 'cc_service.dart';
 
 class CcEmiScreen extends StatefulWidget {
   final CreditCardEmiRecord? editRecord;

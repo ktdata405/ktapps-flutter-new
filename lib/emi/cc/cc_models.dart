@@ -3,6 +3,8 @@ import 'dart:math' as math;
 class EmiPaymentRecord {
   final String id;
   final String emiRecordId;
+  final String cardName;
+  final String merchantName;
   final int emiNumber;
   final String paymentDate;
   final double amountPaid;
@@ -12,6 +14,8 @@ class EmiPaymentRecord {
   EmiPaymentRecord({
     required this.id,
     required this.emiRecordId,
+    this.cardName = '',
+    this.merchantName = '',
     required this.emiNumber,
     required this.paymentDate,
     required this.amountPaid,
@@ -23,6 +27,8 @@ class EmiPaymentRecord {
     return EmiPaymentRecord(
       id: json['id']?.toString() ?? '',
       emiRecordId: json['emiRecordId']?.toString() ?? '',
+      cardName: json['cardName']?.toString() ?? '',
+      merchantName: json['merchantName']?.toString() ?? '',
       emiNumber: int.tryParse(json['emiNumber']?.toString() ?? '1') ?? 1,
       paymentDate: json['paymentDate']?.toString() ?? '',
       amountPaid: double.tryParse(json['amountPaid']?.toString() ?? '0') ?? 0.0,
@@ -35,6 +41,8 @@ class EmiPaymentRecord {
     return {
       'id': id,
       'emiRecordId': emiRecordId,
+      'cardName': cardName,
+      'merchantName': merchantName,
       'emiNumber': emiNumber,
       'paymentDate': paymentDate,
       'amountPaid': amountPaid,

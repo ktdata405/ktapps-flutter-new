@@ -2,8 +2,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import '../cc_emi/cc_emi_models.dart';
-import 'loan_emi_models.dart';
+import 'cc/cc_models.dart';
+import 'loan/loan_emi_models.dart';
 
 Future<void> exportCcPaymentHistoryPdf(CreditCardEmiRecord record) async {
   final rows =

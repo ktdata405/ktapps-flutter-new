@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../core_constants.dart';
-import '../core_ui_utils.dart';
-import '../core_utils.dart';
-import '../main.dart' show AmbientBackground;
-import 'cc_emi_models.dart';
-import '../emi/emi_screen.dart';
-import '../emi/emi_payment_history_pdf.dart';
-import '../emi/emi_ui.dart';
-import 'cc_emi_service.dart';
+import '../../core_constants.dart';
+import '../../core_ui_utils.dart';
+import '../../core_utils.dart';
+import '../../main.dart' show AmbientBackground;
+import 'cc_models.dart';
+import '../emi_screen.dart';
+import '../emi_payment_history_pdf.dart';
+import '../emi_ui.dart';
+import 'cc_service.dart';
 
 class CcEmiReportScreen extends StatefulWidget {
   const CcEmiReportScreen({super.key, this.embedded = false, this.service});
@@ -820,6 +820,8 @@ class CcEmiReportScreenState extends State<CcEmiReportScreen>
                                             id:
                                                 '${DateTime.now().millisecondsSinceEpoch}-$i',
                                             emiRecordId: record.id!,
+                                            cardName: record.cardName,
+                                            merchantName: record.merchantName,
                                             emiNumber: nextEmiNum + i,
                                             paymentDate: ktFormatDate(date),
                                             amountPaid: amtPaid,
@@ -2369,7 +2371,7 @@ class CcEmiReportScreenState extends State<CcEmiReportScreen>
                             ),
                           ),
                           Text(
-                            '/ month',
+                            'EMI / month',
                             style: TextStyle(
                               color: isDark ? Colors.white54 : Colors.black54,
                               fontSize: 10,

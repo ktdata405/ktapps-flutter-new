@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../core_constants.dart';
-import '../core_ui_utils.dart';
-import '../core_utils.dart';
-import 'emi_screen.dart';
-import 'emi_payment_history_pdf.dart';
-import 'emi_ui.dart';
+import '../../core_constants.dart';
+import '../../core_ui_utils.dart';
+import '../../core_utils.dart';
+import '../emi_screen.dart';
+import '../emi_payment_history_pdf.dart';
+import '../emi_ui.dart';
 import 'loan_emi_models.dart';
 import 'loan_emi_service.dart';
 
@@ -470,7 +470,7 @@ class LoanEmiReportScreenState extends State<LoanEmiReportScreen>
                 '${KtStrings.interestRateLabel} from ${revision.effectiveDate}',
             'value':
                 '${revision.annualRate}% • ${revision.option.label} • '
-                '${_currency(revision.monthlyEmi)} / month • '
+                '${_currency(revision.monthlyEmi)} EMI / month • '
                 '${revision.remainingTenureMonths} months',
           },
         {
@@ -1789,6 +1789,7 @@ class _LoanPaymentSheetState extends State<_LoanPaymentSheet> {
                 _toDate.year,
                 _toDate.month,
               ).isAfter(DateTime(getIndiaTime().year, getIndiaTime().month)))) {
+        setState(() => _saving = false);
         ktShowCustomToast(
           context,
           'Select a valid month range within the remaining EMIs',
@@ -1817,6 +1818,7 @@ class _LoanPaymentSheetState extends State<_LoanPaymentSheet> {
           _fromDate.isAfter(getIndiaTime()) ||
           (_bulkPay && _inclusiveMonthCount(_fromDate, _toDate) < 1) ||
           lastPaymentDate.isAfter(getIndiaTime())) {
+        setState(() => _saving = false);
         ktShowCustomToast(
           context,
           'Choose a date range covering all installments up to today',
@@ -1846,6 +1848,8 @@ class _LoanPaymentSheetState extends State<_LoanPaymentSheet> {
           LoanEmiPayment(
             id: '${_id}_$i',
             loanId: widget.record.id!,
+            loanType: widget.record.type.key,
+            lender: widget.record.lender,
             paymentDate: ktFormatDate(date),
             principalPaid: principalForMonth,
             interestPaid: interestForMonth,

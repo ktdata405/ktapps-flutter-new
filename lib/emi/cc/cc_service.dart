@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'cc_emi_models.dart';
+import 'cc_models.dart';
 
 class CcEmiService {
   // Paste your deployed Google Apps Script Web App URL here:
   static const String endpoint =
-      'https://script.google.com/macros/s/AKfycbzw-NKNpsB5QXCwzdWF2kuGZbBoVgnWB1PwALOFcWNB9sEUHiNUO3rGugnCubQRQQFn/exec';
+      'https://script.google.com/macros/s/AKfycbwEhNUR725w42bTu6SjFSLF1IviW7-pCz--uiPucSwJ3CAlgrNAwlT_OmBvo7YKw8i7/exec';
   CcEmiService({http.Client? client, this.endpointUrl = endpoint})
     : _client = client ?? http.Client();
 
