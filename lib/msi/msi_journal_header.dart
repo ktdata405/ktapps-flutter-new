@@ -84,7 +84,7 @@ class JournalMasthead extends StatelessWidget {
                 onSelected: onUser,
                 itemBuilder:
                     (_) => [
-                      for (final name in const ['Kalyan', 'Layan'])
+                      for (final name in const ['Kalyan', 'Latha'])
                         CheckedPopupMenuItem(
                           value: name,
                           checked: name == user,

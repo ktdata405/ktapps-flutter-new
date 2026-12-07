@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 
 class MsiService {
   static const String msiEndpoint =
-      'https://script.google.com/macros/s/AKfycbycW7409Iysjw4MRRRm6yuxGRD_Uccmra0QLtNn_Sy9zY3QbeCDYEbKhbBKlfmLKubT/exec';
+      'https://script.google.com/macros/s/AKfycbw7yTx-dy4SCE7B41YkhFnihqAbrR7l1PufEM51ih5SNlkh1ggBmpgq8h76SBUdKU_I/exec';
 
   Future<dynamic> fetchReport() async {
     final response = await http.get(Uri.parse('$msiEndpoint?action=getReport&t=${DateTime.now().millisecondsSinceEpoch}'));

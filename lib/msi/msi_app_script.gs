@@ -2,7 +2,9 @@
  * Google Apps Script for MSI (Monthly Savings Investment)
  * - Adds NSC column under Govt Schemes ('nsc_account') right after PPF if missing.
  * - Supports XIRR configuration sheet ('MSI XIRR') for Funds, Stocks, and Govt Schemes.
- * - Edit functionality: checks if record for Month and Year (and User) exists; updates if existing, else saves new.
+ * - Supports 'MSI Prod' for Kalyan and 'Latha MSI Prod' for Latha.
+ * - Consolidated reporting combining both sheets.
+ * - Edit functionality: checks if record for Month and Year and User exists; updates if existing, else saves new.
  */
 
 function doGet(e) {
@@ -41,10 +43,19 @@ function doPost(e) {
   }
 }
 
-function getActiveSheet_() {
+function getSheetForUser_(user) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName('MSI Prod') || ss.getActiveSheet();
-  return sh;
+  const u = String(user || '').trim().toLowerCase();
+  if (u === 'latha' || u === 'layan') {
+    let sh = ss.getSheetByName('Latha MSI Prod');
+    if (!sh) {
+      sh = ss.insertSheet('Latha MSI Prod');
+    }
+    return sh;
+  } else {
+    let sh = ss.getSheetByName('MSI Prod') || ss.getActiveSheet();
+    return sh;
+  }
 }
 
 function getXirrSheet_() {
@@ -157,20 +168,45 @@ const REQUIRED_HEADERS = [
 ];
 
 function getReport_() {
-  const sh = getActiveSheet_();
-  const rows = sh.getDataRange().getValues();
-  if (rows.length <= 1) return { success: true, data: [] };
-
-  const headers = rows[0].map(function(h) { return String(h).trim(); });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
   const data = [];
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i];
-    const obj = {};
-    for (let j = 0; j < headers.length; j++) {
-      if (headers[j]) obj[headers[j]] = r[j];
+
+  // 1. MSI Prod (Kalyan)
+  let shK = ss.getSheetByName('MSI Prod') || ss.getActiveSheet();
+  if (shK && shK.getLastRow() > 1) {
+    const rowsK = shK.getDataRange().getValues();
+    const headersK = rowsK[0].map(function(h) { return String(h).trim(); });
+    for (let i = 1; i < rowsK.length; i++) {
+      const r = rowsK[i];
+      const obj = {};
+      for (let j = 0; j < headersK.length; j++) {
+        if (headersK[j]) obj[headersK[j]] = r[j];
+      }
+      if (!obj['user_select'] && !obj['user']) {
+        obj['user_select'] = 'Kalyan';
+      }
+      data.push(obj);
     }
-    data.push(obj);
   }
+
+  // 2. Latha MSI Prod (Latha)
+  let shL = ss.getSheetByName('Latha MSI Prod');
+  if (shL && shL.getLastRow() > 1) {
+    const rowsL = shL.getDataRange().getValues();
+    const headersL = rowsL[0].map(function(h) { return String(h).trim(); });
+    for (let i = 1; i < rowsL.length; i++) {
+      const r = rowsL[i];
+      const obj = {};
+      for (let j = 0; j < headersL.length; j++) {
+        if (headersL[j]) obj[headersL[j]] = r[j];
+      }
+      if (!obj['user_select'] && !obj['user']) {
+        obj['user_select'] = 'Latha';
+      }
+      data.push(obj);
+    }
+  }
+
   return { success: true, data: data };
 }
 
@@ -179,7 +215,7 @@ function getData_(p) {
   const year = String(p.year || '').trim();
   const user = String(p.user || p.user_select || '').trim().toLowerCase();
 
-  const sh = getActiveSheet_();
+  const sh = getSheetForUser_(user);
   const rows = sh.getDataRange().getValues();
   if (rows.length <= 1) return { success: true, record: {} };
 
@@ -194,7 +230,7 @@ function getData_(p) {
     const rYear = yIdx !== -1 ? String(r[yIdx]).trim() : '';
     const rUser = uIdx !== -1 ? String(r[uIdx]).trim().toLowerCase() : '';
 
-    if (rMonth === month && rYear === year && (user === '' || rUser === user)) {
+    if (rMonth === month && rYear === year && (user === '' || rUser === user || (user === 'latha' && rUser === 'layan') || (user === 'layan' && rUser === 'latha'))) {
       const origHeaders = rows[0].map(function(h) { return String(h).trim(); });
       const obj = {};
       for (let j = 0; j < origHeaders.length; j++) {
@@ -207,7 +243,8 @@ function getData_(p) {
 }
 
 function upsertMsiRecord_(p) {
-  const sh = getActiveSheet_();
+  const user = String(p.user_select || p.user || '').trim().toLowerCase();
+  const sh = getSheetForUser_(user);
   ensureHeaders_(sh, REQUIRED_HEADERS);
 
   const rows = sh.getDataRange().getValues();
@@ -216,7 +253,7 @@ function upsertMsiRecord_(p) {
 
   const month = String(p.month || '').trim().toLowerCase();
   const year = String(p.year || '').trim();
-  const user = String(p.user_select || p.user || '').trim().toLowerCase();
+  const rUserVal = String(p.user_select || p.user || '').trim().toLowerCase();
 
   const mIdx = lowerHeaders.indexOf('month');
   const yIdx = lowerHeaders.indexOf('year');
@@ -229,7 +266,7 @@ function upsertMsiRecord_(p) {
       const rYear = String(rows[i][yIdx]).trim();
       const rUser = uIdx !== -1 ? String(rows[i][uIdx]).trim().toLowerCase() : '';
 
-      if (rMonth === month && rYear === year && (user === '' || rUser === user)) {
+      if (rMonth === month && rYear === year && (rUserVal === '' || rUser === rUserVal || rUser === '')) {
         targetRowIndex = i + 1; // 1-based row index
         break;
       }

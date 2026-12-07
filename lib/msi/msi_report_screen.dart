@@ -147,7 +147,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     ]),
   };
 
-  static const _platformsLayan = {
+  static const _platformsLatha = {
     'indmoney': _Platform('INDMoney', Icons.show_chart, 45, [
       'ind_jio_flexi',
       'ind_bandhan_small',
@@ -158,7 +158,6 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
   bool _loading = true;
   bool _loadFailed = false;
   bool _showTotal = false;
-  String _user = 'Kalyan';
   int _tab = 0; // 0=This Month, 1=All Time, 2=Transaction History
   int _monthIndex = -1;
   String? _historyYear;
@@ -167,7 +166,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
   List<Map<String, dynamic>> _rows = [];
 
   Map<String, _Platform> get _activePlatforms =>
-      _user == 'Layan' ? _platformsLayan : _platformsKalyan;
+      {..._platformsKalyan, ..._platformsLatha};
 
   @override
   void initState() {
@@ -282,14 +281,14 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
               })
               .toList();
 
-      final allPlatforms = {..._platformsKalyan, ..._platformsLayan};
+      final allPlatforms = {..._platformsKalyan, ..._platformsLatha};
       final allKnownFields =
           allPlatforms.values.expand((p) => p.fields).toSet();
 
       final mergedMap = <String, Map<String, dynamic>>{};
       for (final r in normalizedRows) {
         final key =
-            "${r['user_select']}_${r['month']}_${r['year']}"
+            "${r['month']}_${r['year']}"
                 .toLowerCase()
                 .trim();
         if (mergedMap.containsKey(key)) {
@@ -298,6 +297,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
             if (f == 'month' ||
                 f == 'year' ||
                 f == 'user_select' ||
+                f == 'user' ||
                 f == 'total_investment') {
               continue;
             }
@@ -504,7 +504,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
               .toString()
               .trim(),
     };
-    final allPlatforms = {..._platformsKalyan, ..._platformsLayan};
+    final allPlatforms = {..._platformsKalyan, ..._platformsLatha};
     for (final p in allPlatforms.values) {
       for (final f in p.fields) {
         out[f] = _num(find(f));
@@ -513,16 +513,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     return out;
   }
 
-  List<Map<String, dynamic>> _userRows() {
-    return _rows.where((r) {
-      final u = r['user_select'].toString().toLowerCase().trim(),
-          target = _user.toLowerCase();
-      return u.isEmpty ||
-          u == target ||
-          u.startsWith(target.substring(0, 3)) ||
-          target.startsWith(u);
-    }).toList();
-  }
+  List<Map<String, dynamic>> _userRows() => _rows;
 
   double _rowTotal(Map<String, dynamic> row, {String? category}) {
     if (category == null) return _num(row['total_investment']);
@@ -536,7 +527,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     await Navigator.pushNamed(
       context,
       '/msi',
-      arguments: {...row, 'user': _user},
+      arguments: {...row},
     );
     if (mounted) _fetch();
   }
@@ -570,54 +561,6 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               actions: [
-                PopupMenuButton<String>(
-                  tooltip: 'Switch investor',
-                  initialValue: _user,
-                  onSelected: (user) {
-                    if (user == _user) return;
-                    setState(() => _user = user);
-                  },
-                  itemBuilder:
-                      (_) => [
-                        for (final name in const ['Kalyan', 'Layan'])
-                          CheckedPopupMenuItem(
-                            value: name,
-                            checked: name == _user,
-                            child: Text(name, style: const TextStyle(fontSize: 12)),
-                          ),
-                      ],
-                  child: Container(
-                    height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.5),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _user,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Theme.of(context).colorScheme.onPrimaryContainer,
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          Icons.keyboard_arrow_down,
-                          size: 14,
-                          color: Theme.of(context).colorScheme.onPrimaryContainer,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 2),
                 IconButton(
                   tooltip: 'Configure XIRR %',
                   onPressed:
@@ -708,6 +651,10 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       'nps_tier2',
       'nsc_account',
     };
+    final indMfKeys = {'ind_jio_flexi', 'ind_bandhan_small'};
+    double indMfInv = 0;
+    double indMfProj = 0;
+    double indMfRate = _xirrMap['indmoney_mf'] ?? mfXirr;
 
     final stockInvMap = <String, double>{
       'coin_power_grid': 0,
@@ -733,8 +680,11 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       'nsc_account': 0,
     };
 
+    double otherMfInv = 0;
+    double otherMfProj = 0;
+
     final now = DateTime.now();
-    final allPlatforms = {..._platformsKalyan, ..._platformsLayan};
+    final allPlatforms = {..._platformsKalyan, ..._platformsLatha};
     final allKnownFields = allPlatforms.values.expand((p) => p.fields).toSet();
 
     for (final r in rows) {
@@ -773,8 +723,16 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
           govtProjMap[entry] =
               (govtProjMap[entry] ?? 0) +
               amt * math.pow(1 + rate / 100, yearsElapsed);
+        } else if (indMfKeys.contains(entry)) {
+          indMfInv += amt;
+          final projAmt = amt * math.pow(1 + indMfRate / 100, yearsElapsed);
+          indMfProj += projAmt;
+          allTimeProjectedMf += projAmt;
         } else {
-          allTimeProjectedMf += amt * math.pow(1 + mfXirr / 100, yearsElapsed);
+          otherMfInv += amt;
+          final projAmt = amt * math.pow(1 + mfXirr / 100, yearsElapsed);
+          otherMfProj += projAmt;
+          allTimeProjectedMf += projAmt;
         }
       }
     }
@@ -823,15 +781,11 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
       govtTotalProj += proj;
     }
 
-    double mfTotalInvested = rows.fold<double>(0, (sum, r) {
-      double m = 0;
-      for (final entry in allKnownFields) {
-        if (!stockKeys.contains(entry) && !govtKeys.contains(entry)) {
-          m += _num(r[entry]);
-        }
-      }
-      return sum + m;
-    });
+    final mfItems = <_ItemEstimate>[
+      _ItemEstimate('All Mutual Funds', otherMfInv, otherMfProj, mfXirr),
+      _ItemEstimate('INDMoney Mutual Funds', indMfInv, indMfProj, indMfRate),
+    ];
+    final mfTotalInvested = otherMfInv + indMfInv;
 
     final allTimeProjectedTotal =
         allTimeProjectedMf + stockTotalProj + govtTotalProj;
@@ -858,6 +812,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
             mfTotalInvested,
             allTimeProjectedMf,
             mfXirr,
+            mfItems,
             stockItems,
             stockTotalInv,
             stockTotalProj,
@@ -875,10 +830,10 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     );
     final contentKey =
         _loadFailed && rows.isEmpty
-            ? 'error/$_user'
+            ? 'error/consolidated'
             : rows.isEmpty
-            ? 'empty/$_user'
-            : '$_user/$_tab/${_tab == 0 ? _period(month!) : _historyYear ?? "all"}';
+            ? 'empty/consolidated'
+            : 'consolidated/$_tab/${_tab == 0 ? _period(month!) : _historyYear ?? "all"}';
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final motionDuration =
         disableAnimations ? Duration.zero : const Duration(milliseconds: 320);
@@ -893,7 +848,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
             : rows.isEmpty
             ? _JournalNotice(
               title: 'No entries yet',
-              message: 'There are no recorded contributions for $_user.',
+              message: 'There are no recorded contributions.',
               action: 'Add investment',
               onPressed: _addEntry,
             )
@@ -1147,7 +1102,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     final tint = platform.tint(scheme);
     final total = _rowTotal(data, category: key);
     return _PlatformLine(
-      key: PageStorageKey('$_user/$key'),
+      key: PageStorageKey('consolidated/$key'),
       platform: platform,
       tint: tint,
       total: _currency(total),
@@ -1159,9 +1114,89 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
             total,
             tint,
             _currency,
+            onTap:
+                _tab == 1
+                    ? () => _showFundTransactions(field, _label(field))
+                    : null,
           ),
       ],
     );
+  }
+
+  void _showFundTransactions(String field, String fundName) {
+    final txs = <Map<String, dynamic>>[];
+    double totalInvested = 0;
+    double totalProjected = 0;
+    final rate = _xirrMap[field] ?? _xirrMap['mutual_funds'] ?? 12.0;
+    final now = DateTime.now();
+
+    for (final r in _rows) {
+      final amt = _num(r[field]);
+      if (amt > 0) {
+        final mStr = r['month']?.toString() ?? 'Jan';
+        final yStr = r['year']?.toString() ?? '${now.year}';
+        final mIdx = ktMonths.indexOf(mStr);
+        final yearInt = int.tryParse(yStr) ?? now.year;
+        final monthInt = mIdx >= 0 ? mIdx + 1 : 1;
+
+        final contribDate = DateTime(yearInt, monthInt, 15);
+        final daysDiff = now.difference(contribDate).inDays;
+        final yearsElapsed = daysDiff > 0 ? daysDiff / 365.25 : 0.0;
+        final proj = amt * math.pow(1 + rate / 100, yearsElapsed);
+
+        totalInvested += amt;
+        totalProjected += proj;
+
+        txs.add({
+          'month': mStr,
+          'year': yStr,
+          'monthIndex': mIdx,
+          'yearInt': yearInt,
+          'amount': amt,
+          'projected': proj,
+        });
+      }
+    }
+
+    txs.sort((a, b) {
+      final ay = a['yearInt'] as int;
+      final by = b['yearInt'] as int;
+      if (ay != by) return ay.compareTo(by);
+      return (a['monthIndex'] as int).compareTo(b['monthIndex'] as int);
+    });
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor:
+          Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF090D16)
+              : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder:
+          (sheetContext) => _FundTransactionsSheet(
+            fundName: fundName,
+            txs: txs,
+            totalInvested: totalInvested,
+            totalProjected: totalProjected,
+            rate: rate,
+            currency: _currency,
+            getFy: _getFyForTx,
+          ),
+    );
+  }
+
+  String _getFyForTx(Map<String, dynamic> tx) {
+    final m = tx['month']?.toString() ?? 'Jan';
+    final y = _toInt(tx['year']);
+    final mIdx = ktMonths.indexOf(m);
+    int startYear = (mIdx >= 3) ? y : y - 1;
+    int endYear = startYear + 1;
+    return 'FY $startYear-${endYear % 100}';
   }
 
   String _getFy(Map<String, dynamic> row) {
@@ -1354,7 +1389,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
               ),
           ],
           TweenAnimationBuilder<double>(
-            key: ValueKey('$_user/${_historyMode}/${_period(visibleRows[i])}'),
+            key: ValueKey('consolidated/${_historyMode}/${_period(visibleRows[i])}'),
             tween: Tween(begin: 0, end: 1),
             duration:
                 MediaQuery.disableAnimationsOf(context)
@@ -1446,7 +1481,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  JournalKicker('$_user / Journal entry'),
+                  JournalKicker('Consolidated / Journal entry'),
                   JournalHeading(_period(row)),
                   const SizedBox(height: 12),
                   _AmountLine('Total contributed', _currency(_rowTotal(row))),
@@ -1548,6 +1583,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     double mfInv,
     double mfProj,
     double mfRate,
+    List<_ItemEstimate> mfItems,
     List<_ItemEstimate> stockItems,
     double stockInv,
     double stockProj,
@@ -1617,10 +1653,10 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Projected Growth Insights',
+                                  'Projected Growth',
                                   style: TextStyle(
                                     color: isDark ? Colors.white : Colors.black87,
-                                    fontSize: 20,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w900,
                                   ),
                                 ),
@@ -1750,7 +1786,8 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Row(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   'Total Invested: ${_currency(totalInv.round())}',
@@ -1765,9 +1802,9 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                const Spacer(),
+                                const SizedBox(height: 4),
                                 Text(
-                                  'Est. Gain: ${_currency(totalGain.round())}',
+                                  'Projected: ${_currency(totalGain.round())}',
                                   style: const TextStyle(
                                     color: ktEmerald,
                                     fontSize: 12,
@@ -1880,13 +1917,14 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
                         scheme: scheme,
                         icon: Icons.currency_rupee,
                         items: [
-                          _MetricRow(
-                            'All Mutual Funds',
-                            mfInv,
-                            mfProj,
-                            mfRate,
-                            isDark,
-                          ),
+                          for (final item in mfItems)
+                            _MetricRow(
+                              item.name,
+                              item.invested,
+                              item.projected,
+                              item.rate,
+                              isDark,
+                            ),
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -2091,7 +2129,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                'Inv: ${_currency(inv.round())}',
+                'Invst: ${_currency(inv.round())}',
                 style: TextStyle(
                   color: isDark ? Colors.white54 : Colors.black54,
                   fontSize: 11,
@@ -2100,7 +2138,7 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                'Est: ${_currency(proj.round())}',
+                'Gain: ${_currency(proj.round())}',
                 style: const TextStyle(
                   color: ktEmerald,
                   fontSize: 13,
@@ -2112,6 +2150,323 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _FundTransactionsSheet extends StatefulWidget {
+  const _FundTransactionsSheet({
+    required this.fundName,
+    required this.txs,
+    required this.totalInvested,
+    required this.totalProjected,
+    required this.rate,
+    required this.currency,
+    required this.getFy,
+  });
+
+  final String fundName;
+  final List<Map<String, dynamic>> txs;
+  final double totalInvested;
+  final double totalProjected;
+  final double rate;
+  final String Function(num, {bool symbol, bool compact}) currency;
+  final String Function(Map<String, dynamic>) getFy;
+
+  @override
+  State<_FundTransactionsSheet> createState() => _FundTransactionsSheetState();
+}
+
+class _FundTransactionsSheetState extends State<_FundTransactionsSheet> {
+  String _mode = 'Year'; // 'Year' or 'FY'
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final tx in widget.txs) {
+      final key = _mode == 'Year' ? tx['year'].toString() : widget.getFy(tx);
+      groups.putIfAbsent(key, () => []).add(tx);
+    }
+
+    final sortedKeys = groups.keys.toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.fundName,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 2),
+              const Text(
+                'Date & Month-wise Transactions Ledger',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Total Invested',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.currency(widget.totalInvested),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 1,
+                      height: 32,
+                      color: scheme.outlineVariant,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Projected (${widget.rate.toStringAsFixed(1)}%)',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.1,
+                              color: ktEmerald,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.currency(widget.totalProjected),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: ktEmerald,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('Year-wise'),
+                    selected: _mode == 'Year',
+                    onSelected: (sel) {
+                      if (sel) setState(() => _mode = 'Year');
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('FY-wise'),
+                    selected: _mode == 'FY',
+                    onSelected: (sel) {
+                      if (sel) setState(() => _mode = 'FY');
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child:
+                    widget.txs.isEmpty
+                        ? Center(
+                          child: Text(
+                            'N/A',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white60 : Colors.black45,
+                            ),
+                          ),
+                        )
+                        : ListView(
+                          shrinkWrap: true,
+                          children: [
+                            for (final groupKey in sortedKeys) ...[
+                              ..._buildGroupSection(
+                                groupKey,
+                                groups[groupKey]!,
+                                isDark,
+                                scheme,
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                          ],
+                        ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildGroupSection(
+    String groupKey,
+    List<Map<String, dynamic>> groupTxs,
+    bool isDark,
+    ColorScheme scheme,
+  ) {
+    final groupTotal = groupTxs.fold<double>(
+      0,
+      (s, t) => s + (t['amount'] as double),
+    );
+    final monthCount =
+        groupTxs.map((tx) => '${tx['year']}-${tx['month']}').toSet().length;
+
+    final pairs = <List<Map<String, dynamic>>>[];
+    for (int i = 0; i < groupTxs.length; i += 2) {
+      final chunk = <Map<String, dynamic>>[];
+      chunk.add(groupTxs[i]);
+      if (i + 1 < groupTxs.length) {
+        chunk.add(groupTxs[i + 1]);
+      }
+      pairs.add(chunk);
+    }
+
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            Text(
+              groupKey,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                color:
+                    isDark
+                        ? const Color(0xFFA5B4FC)
+                        : const Color(0xFF4338CA),
+              ),
+            ),
+            const Text(' • '),
+            Text(
+              widget.currency(groupTotal),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white70 : Colors.black87,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const Text(' • '),
+            Text(
+              '$monthCount(M)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white70 : Colors.black87,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
+      for (int rowIndex = 0; rowIndex < pairs.length; rowIndex++)
+        Container(
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color:
+                isDark
+                    ? (rowIndex % 2 == 0
+                        ? const Color(0xFF131B2E)
+                        : const Color(0xFF0F172A))
+                    : (rowIndex % 2 == 0
+                        ? const Color(0xFFF1F5F9)
+                        : Colors.white),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isDark ? ktBorderWhite10 : Colors.black.withOpacity(0.06),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: _buildCell(pairs[rowIndex][0], isDark)),
+              const SizedBox(width: 12),
+              Expanded(
+                child:
+                    pairs[rowIndex].length > 1
+                        ? _buildCell(pairs[rowIndex][1], isDark)
+                        : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  Widget _buildCell(Map<String, dynamic> tx, bool isDark) {
+    return Row(
+      children: [
+        Text(
+          '${tx['month']} - ',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            color: isDark ? Colors.white70 : Colors.black87,
+          ),
+        ),
+        Text(
+          widget.currency(tx['amount']),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            color: isDark ? Colors.white : Colors.black,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

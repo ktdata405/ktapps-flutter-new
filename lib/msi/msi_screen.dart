@@ -47,7 +47,7 @@ class _MsiScreenState extends State<MsiScreen> {
       'ppf_account': 10000,
       'nsc_account': 0,
     },
-    'Layan': {'ind_jio_flexi': 0, 'ind_bandhan_small': 0, 'ind_ntpc_green': 0},
+    'Latha': {'ind_jio_flexi': 0, 'ind_bandhan_small': 0, 'ind_ntpc_green': 0},
   };
 
   static final Map<String, List<_FieldSpec>> _sections = {
@@ -116,7 +116,7 @@ class _MsiScreenState extends State<MsiScreen> {
         ],
       ),
     ],
-    'Layan': [
+    'Latha': [
       _FieldSpec(
         title: 'INDMoney',
         icon: Icons.show_chart,
@@ -208,7 +208,7 @@ class _MsiScreenState extends State<MsiScreen> {
   void _applyEditData(Map<String, dynamic> row) {
     _isEdit = true;
     final userArg = (row['user'] ?? row['user_select'] ?? '').toString();
-    if (userArg == 'Kalyan' || userArg == 'Layan') _user = userArg;
+    if (userArg == 'Kalyan' || userArg == 'Latha' || userArg.toLowerCase() == 'layan') _user = userArg.toLowerCase() == 'layan' ? 'Latha' : userArg;
     _month = (row['month'] ?? _month).toString();
     _year = (row['year'] ?? _year).toString();
     _loadDefaultsForUser(_user);
@@ -369,7 +369,7 @@ class _MsiScreenState extends State<MsiScreen> {
             },
             itemBuilder:
                 (_) => [
-                  for (final name in const ['Kalyan', 'Layan'])
+                  for (final name in const ['Kalyan', 'Latha'])
                     CheckedPopupMenuItem(
                       value: name,
                       checked: name == _user,

@@ -17,7 +17,10 @@ class _MsiXirrScreenState extends State<MsiXirrScreen> {
   bool _saving = false;
 
   static const Map<String, List<MapEntry<String, String>>> _sections = {
-    'Mutual Funds': [MapEntry('mutual_funds', 'All Mutual Funds XIRR')],
+    'Mutual Funds': [
+      MapEntry('mutual_funds', 'All Mutual Funds XIRR'),
+      MapEntry('indmoney_mf', 'INDMoney Mutual Funds XIRR'),
+    ],
     'Stocks': [
       MapEntry('coin_power_grid', 'Power Grid Corp (Stock)'),
       MapEntry('ind_ntpc_green', 'NTPC Green Stock'),
@@ -72,7 +75,11 @@ class _MsiXirrScreenState extends State<MsiXirrScreen> {
                       : entry.key == 'ssa_account'
                           ? 8.2
                           : 12.0;
-          final val = xirrMap[entry.key] ?? defVal;
+          final fallback =
+              entry.key == 'indmoney_mf'
+                  ? (xirrMap['mutual_funds'] ?? 12.0)
+                  : defVal;
+          final val = xirrMap[entry.key] ?? fallback;
           _controllers[entry.key] = TextEditingController(
             text: val.toStringAsFixed(1),
           );
@@ -123,7 +130,7 @@ class _MsiXirrScreenState extends State<MsiXirrScreen> {
     return Scaffold(
       backgroundColor: isDark ? ktBgDark : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Configure XIRR & Return Rates'),
+        title: const Text('Add XIRR'),
         actions: [
           IconButton(
             icon: const Icon(Icons.save_rounded),
@@ -145,7 +152,7 @@ class _MsiXirrScreenState extends State<MsiXirrScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Text(
-                      'Configure a single XIRR for all Mutual Funds, and individual XIRR/return rates for each Stock and Government Scheme.',
+                      'Configure XIRR for All Mutual Funds and INDMoney Mutual Funds, and individual XIRR/return rates for each Stock and Government Scheme.',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

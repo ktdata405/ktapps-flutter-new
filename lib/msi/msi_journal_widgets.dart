@@ -143,11 +143,11 @@ class _JournalMargin extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Projected: ${currency(projectedTotalAmount.round())}',
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: foreground,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              color: ktEmerald,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                         ),
@@ -174,12 +174,12 @@ class _JournalMargin extends StatelessWidget {
                     _AmountLine(
                       'Funds & stocks (Proj.)',
                       marketProjected,
-                      foreground: foreground,
+                      foreground: ktEmerald,
                     ),
                     _AmountLine(
                       'Govt. schemes (Proj.)',
                       governmentProjected,
-                      foreground: foreground,
+                      foreground: ktEmerald,
                     ),
                     const SizedBox(height: 8),
                     Align(
@@ -197,7 +197,7 @@ class _JournalMargin extends StatelessWidget {
                           size: 14,
                         ),
                         label: const Text(
-                          'View More Projected',
+                          'View More',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
@@ -434,14 +434,16 @@ class _FundAmountLine extends StatelessWidget {
     this.amount,
     this.platformTotal,
     this.color,
-    this.currency,
-  );
+    this.currency, {
+    this.onTap,
+  });
 
   final String label;
   final double amount;
   final double platformTotal;
   final Color color;
   final String Function(num, {bool symbol, bool compact}) currency;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -451,7 +453,7 @@ class _FundAmountLine extends StatelessWidget {
         MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 520);
-    return Padding(
+    final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -501,6 +503,15 @@ class _FundAmountLine extends StatelessWidget {
             ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: content,
       ),
     );
   }

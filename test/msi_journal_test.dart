@@ -42,6 +42,30 @@ class _Fixture extends MsiService {
   }
 }
 
+class _ConsolidatedFixture extends MsiService {
+  int reads = 0;
+  bool offline = false;
+  @override
+  Future<dynamic> fetchReport() async {
+    reads++;
+    if (offline) throw Exception('offline');
+    return [
+      {
+        'month': 'Feb',
+        'year': 2024,
+        'user_select': 'Kalyan',
+        'ppf_account': 400,
+      },
+      {
+        'month': 'Feb',
+        'year': 2024,
+        'user_select': 'Latha',
+        'ind_jio_flexi': 100,
+      },
+    ];
+  }
+}
+
 Future<void> _tap(WidgetTester t, Finder finder) async {
   if (finder.hitTestable().evaluate().isEmpty) {
     await t.ensureVisible(finder);
@@ -187,8 +211,8 @@ void main() {
       await _tap(t, find.widgetWithText(ChoiceChip, 'All years'));
       await _tap(t, find.text('Jan 2024'));
       await _tap(t, find.text('Edit record'));
-      expect(editArgs, containsPair('user', 'Kalyan'));
-      expect(editArgs, containsPair('coin_navi_nifty', 150.0));
+      expect(editArgs, isNotNull);
+      expect((editArgs as Map<String, dynamic>)['coin_navi_nifty'], 150.0);
       await _tap(t, find.text('Return'));
       expect(service.reads, 2);
       await _tap(t, find.byTooltip('Add investment'));
@@ -200,11 +224,11 @@ void main() {
   );
 
   testWidgets(
-    'narrow dark journal supports large text, retry, and investor switching',
+    'narrow dark journal supports large text, retry, and consolidated view',
     (t) async {
       await t.binding.setSurfaceSize(const Size(750, 720));
       addTearDown(() => t.binding.setSurfaceSize(null));
-      final service = _Fixture()..offline = true;
+      final service = _ConsolidatedFixture()..offline = true;
       await t.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark(useMaterial3: true),
@@ -224,15 +248,14 @@ void main() {
       service.offline = false;
       await _tap(t, find.text('Try again'));
       expect(find.byTooltip('Refresh report'), findsOneWidget);
-      expect(find.text('Feb 2024'), findsOneWidget);
+      expect(find.text('Feb 2024'), findsWidgets);
       await _tap(t, find.text('History'));
-      await _tap(t, find.text('Feb 2024'));
-      expect(find.text('Edit record'), findsOneWidget);
+      await _tap(t, find.widgetWithText(ListTile, 'Feb 2024'));
+      expect(find.text('Total contributed'), findsWidgets);
+      await t.drag(find.byType(SingleChildScrollView).last, const Offset(0, -200));
+      await t.pumpAndSettle();
+      expect(find.text('INDMoney'), findsWidgets);
       await _tap(t, find.text('Close'));
-      await _tap(t, find.byTooltip('Switch investor'));
-      await _tap(t, find.widgetWithText(CheckedPopupMenuItem<String>, 'Layan'));
-      expect(find.text('No entries yet'), findsOneWidget);
-      expect(find.text('Feb 2024'), findsNothing);
       expect(t.takeException(), isNull);
     },
   );

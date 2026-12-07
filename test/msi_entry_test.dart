@@ -36,7 +36,7 @@ void main() {
       expect(find.text('₹ 33,972.00'), findsOneWidget);
       await t.tap(find.byTooltip('Switch investor'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'Layan'));
+      await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'Latha'));
       await t.pumpAndSettle();
       expect(find.text('Zerodha Coin'), findsNothing);
       expect(find.text('₹ 0.00'), findsOneWidget);
@@ -65,7 +65,7 @@ void main() {
       expect(service.requests.single, {
         'type': 'msi',
         'action': 'add',
-        'user_select': 'Layan',
+        'user_select': 'Latha',
         'month': 'Mar',
         'year': '${DateTime.now().year}',
         'ind_jio_flexi': 1200.5,
