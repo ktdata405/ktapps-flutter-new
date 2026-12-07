@@ -1556,161 +1556,556 @@ class _MsiReportScreenState extends State<MsiReportScreen> {
     double govtProj,
     double grandTotalProj,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
+    final totalInv = mfInv + stockInv + govtInv;
+    final totalGain = grandTotalProj - totalInv;
+    final gainPct = totalInv > 0 ? (totalGain / totalInv) * 100 : 0.0;
+
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor:
+          isDark ? const Color(0xFF090D16) : const Color(0xFFF8FAFC),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+      ),
       builder:
           (sheetContext) => SafeArea(
             top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+            child: DraggableScrollableSheet(
+              initialChildSize: 0.9,
+              minChildSize: 0.6,
+              maxChildSize: 0.95,
+              expand: false,
+              builder:
+                  (context, scrollController) => ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
                     children: [
-                      Expanded(
+                      // Top Title & Settings
+                      Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              Icons.insights_rounded,
+                              color: scheme.primary,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'PORTFOLIO VALUATION',
+                                  style: TextStyle(
+                                    color: scheme.primary,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Projected Growth Insights',
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white : Colors.black87,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () {
+                              Navigator.pop(sheetContext);
+                              Navigator.pushNamed(
+                                context,
+                                '/report/msi/xirr',
+                              ).then((_) => _fetch());
+                            },
+                            style: IconButton.styleFrom(
+                              backgroundColor:
+                                  isDark
+                                      ? Colors.white.withOpacity(0.06)
+                                      : Colors.black.withOpacity(0.05),
+                            ),
+                            icon: Icon(
+                              Icons.tune_rounded,
+                              color: isDark ? Colors.white70 : Colors.black54,
+                              size: 20,
+                            ),
+                            tooltip: 'Configure XIRR %',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Hero Grand Total Card with Glow / Gradient
+                      Container(
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors:
+                                isDark
+                                    ? [
+                                      const Color(0xFF1E1B4B),
+                                      const Color(0xFF312E81),
+                                    ]
+                                    : [
+                                      const Color(0xFFEEF2FF),
+                                      const Color(0xFFE0E7FF),
+                                    ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: scheme.primary.withOpacity(0.3),
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: scheme.primary.withOpacity(
+                                isDark ? 0.2 : 0.1,
+                              ),
+                              blurRadius: 16,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const JournalKicker('MSI Portfolio'),
-                            const JournalHeading(
-                              'Projected Portfolio Details',
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'TOTAL PROJECTED VALUATION',
+                                  style: TextStyle(
+                                    color:
+                                        isDark
+                                            ? const Color(0xFFA5B4FC)
+                                            : const Color(0xFF4338CA),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: ktEmerald.withOpacity(0.2),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.arrow_upward_rounded,
+                                        color: ktEmerald,
+                                        size: 13,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${gainPct >= 0 ? "+" : ""}${gainPct.toStringAsFixed(1)}%',
+                                        style: const TextStyle(
+                                          color: ktEmerald,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              _currency(grandTotalProj.round()),
+                              style: TextStyle(
+                                color:
+                                    isDark
+                                        ? Colors.white
+                                        : const Color(0xFF1E1B4B),
+                                fontSize: 30,
+                                fontWeight: FontWeight.w900,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Text(
+                                  'Total Invested: ${_currency(totalInv.round())}',
+                                  style: TextStyle(
+                                    color:
+                                        isDark
+                                            ? Colors.white60
+                                            : const Color(
+                                              0xFF4338CA,
+                                            ).withOpacity(0.8),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  'Est. Gain: ${_currency(totalGain.round())}',
+                                  style: const TextStyle(
+                                    color: ktEmerald,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
-                      IconButton(
-                        onPressed: () {
-                          Navigator.pop(sheetContext);
-                          Navigator.pushNamed(
-                            context,
-                            '/report/msi/xirr',
-                          ).then((_) => _fetch());
+                      const SizedBox(height: 16),
+
+                      // Asset Allocation Bar
+                      Builder(
+                        builder: (_) {
+                          final sumProj =
+                              grandTotalProj > 0 ? grandTotalProj : 1.0;
+                          final mfShare = mfProj / sumProj;
+                          final stockShare = stockProj / sumProj;
+                          final govtShare = govtProj / sumProj;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'Asset Allocation Mix',
+                                      style: TextStyle(
+                                        color:
+                                            isDark
+                                                ? Colors.white60
+                                                : Colors.black54,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    Text(
+                                      'MF ${(mfShare * 100).toStringAsFixed(0)}% • Stk ${(stockShare * 100).toStringAsFixed(0)}% • Govt ${(govtShare * 100).toStringAsFixed(0)}%',
+                                      style: TextStyle(
+                                        color:
+                                            isDark
+                                                ? Colors.white60
+                                                : Colors.black54,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: SizedBox(
+                                    height: 8,
+                                    child: Row(
+                                      children: [
+                                        if (mfShare > 0)
+                                          Expanded(
+                                            flex:
+                                                (mfShare * 100)
+                                                    .round()
+                                                    .clamp(1, 100),
+                                            child: const ColoredBox(
+                                              color: Color(0xFF06B6D4),
+                                            ),
+                                          ),
+                                        if (stockShare > 0)
+                                          Expanded(
+                                            flex:
+                                                (stockShare * 100)
+                                                    .round()
+                                                    .clamp(1, 100),
+                                            child: const ColoredBox(
+                                              color: Color(0xFFF59E0B),
+                                            ),
+                                          ),
+                                        if (govtShare > 0)
+                                          Expanded(
+                                            flex:
+                                                (govtShare * 100)
+                                                    .round()
+                                                    .clamp(1, 100),
+                                            child: const ColoredBox(
+                                              color: Color(0xFF10B981),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
                         },
-                        icon: const Icon(Icons.tune_rounded),
-                        tooltip: 'Configure XIRR %',
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Mutual Funds Card
+                      _buildCategoryCard(
+                        title: 'Mutual Funds',
+                        rateText: '${mfRate.toStringAsFixed(1)}% XIRR',
+                        invested: mfInv,
+                        projected: mfProj,
+                        isDark: isDark,
+                        scheme: scheme,
+                        icon: Icons.currency_rupee,
+                        items: [
+                          _MetricRow(
+                            'All Mutual Funds',
+                            mfInv,
+                            mfProj,
+                            mfRate,
+                            isDark,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Stocks Card
+                      _buildCategoryCard(
+                        title: 'Stocks',
+                        rateText: 'Individual XIRR',
+                        invested: stockInv,
+                        projected: stockProj,
+                        isDark: isDark,
+                        scheme: scheme,
+                        icon: Icons.show_chart_rounded,
+                        items: [
+                          for (final item in stockItems)
+                            _MetricRow(
+                              item.name,
+                              item.invested,
+                              item.projected,
+                              item.rate,
+                              isDark,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Govt Schemes Card
+                      _buildCategoryCard(
+                        title: 'Government Schemes',
+                        rateText: 'Scheme Returns',
+                        invested: govtInv,
+                        projected: govtProj,
+                        isDark: isDark,
+                        scheme: scheme,
+                        icon: Icons.account_balance_rounded,
+                        items: [
+                          for (final item in govtItems)
+                            _MetricRow(
+                              item.name,
+                              item.invested,
+                              item.projected,
+                              item.rate,
+                              isDark,
+                            ),
+                        ],
                       ),
                     ],
                   ),
-                  const Divider(height: 32),
-                  _detailSectionHeader(
-                    'Mutual Funds (${mfRate.toStringAsFixed(1)}%)',
-                  ),
-                  _detailRow(
-                    'All Mutual Funds',
-                    _currency(mfInv.round()),
-                    _currency(mfProj.round()),
-                  ),
-                  const SizedBox(height: 20),
-                  _detailSectionHeader('Stocks (Individual)'),
-                  for (final item in stockItems)
-                    _detailRow(
-                      '${item.name} (${item.rate.toStringAsFixed(1)}%)',
-                      _currency(item.invested.round()),
-                      _currency(item.projected.round()),
-                    ),
-                  const SizedBox(height: 8),
-                  _detailRow(
-                    'Stocks Total',
-                    _currency(stockInv.round()),
-                    _currency(stockProj.round()),
-                    bold: true,
-                  ),
-                  const SizedBox(height: 20),
-                  _detailSectionHeader('Government Schemes (Individual)'),
-                  for (final item in govtItems)
-                    _detailRow(
-                      '${item.name} (${item.rate.toStringAsFixed(1)}%)',
-                      _currency(item.invested.round()),
-                      _currency(item.projected.round()),
-                    ),
-                  const SizedBox(height: 8),
-                  _detailRow(
-                    'Govt. Schemes Total',
-                    _currency(govtInv.round()),
-                    _currency(govtProj.round()),
-                    bold: true,
-                  ),
-                  const Divider(height: 32),
-                  _detailRow(
-                    'Total Projected Valuation',
-                    '',
-                    _currency(grandTotalProj.round()),
-                    bold: true,
-                    color: scheme.primary,
-                    fontSize: 16,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
             ),
           ),
     );
   }
 
-  Widget _detailSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Text(
-        title.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 1.1,
-          color: Colors.grey,
+  Widget _buildCategoryCard({
+    required String title,
+    required String rateText,
+    required double invested,
+    required double projected,
+    required bool isDark,
+    required ColorScheme scheme,
+    required IconData icon,
+    required List<Widget> items,
+  }) {
+    final gain = projected - invested;
+    final pct = invested > 0 ? (gain / invested) * 100 : 0.0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF111827) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color:
+              isDark
+                  ? Colors.white.withOpacity(0.08)
+                  : Colors.black.withOpacity(0.06),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.3 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: scheme.secondary.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: scheme.secondary, size: 18),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isDark ? Colors.white : Colors.black87,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      rateText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isDark ? Colors.white54 : Colors.black54,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    _currency(projected.round()),
+                    style: const TextStyle(
+                      color: ktEmerald,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Text(
+                    '${pct >= 0 ? "+" : ""}${pct.toStringAsFixed(1)}%',
+                    style: TextStyle(
+                      color: pct >= 0 ? ktEmerald : Colors.redAccent,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(height: 1, thickness: 0.8),
+          ),
+          ...items,
+        ],
       ),
     );
   }
 
-  Widget _detailRow(
-    String label,
-    String invested,
-    String projected, {
-    bool bold = false,
-    Color? color,
-    double fontSize = 13,
-  }) {
+  Widget _MetricRow(
+    String name,
+    double inv,
+    double proj,
+    double rate,
+    bool isDark,
+  ) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: fontSize,
-                fontWeight: bold ? FontWeight.bold : FontWeight.w600,
-                color: color,
-              ),
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black87,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (rate != 0)
+                  Text(
+                    'Rate: ${rate >= 0 ? "+" : ""}${rate.toStringAsFixed(1)}%',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isDark ? Colors.white38 : Colors.black45,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              if (invested.isNotEmpty)
-                Text(
-                  'Inv: $invested',
-                  style: TextStyle(fontSize: 10, color: Colors.grey[600]),
-                ),
               Text(
-                invested.isEmpty ? projected : 'Est: $projected',
+                'Inv: ${_currency(inv.round())}',
                 style: TextStyle(
-                  fontSize: fontSize,
-                  fontWeight: bold ? FontWeight.w900 : FontWeight.bold,
-                  color: color ?? ktEmerald,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: isDark ? Colors.white54 : Colors.black54,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Est: ${_currency(proj.round())}',
+                style: const TextStyle(
+                  color: ktEmerald,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
             ],
