@@ -14,6 +14,8 @@ class WalletRecord {
   final String? credChannel;
   final String? credCardPin;
   final String? credStatus;
+  final String? credAppLoginPin;
+  final String? credAppTPin;
 
   // ID Card specific
   final String? idType;
@@ -43,6 +45,8 @@ class WalletRecord {
     this.credChannel,
     this.credCardPin,
     this.credStatus,
+    this.credAppLoginPin,
+    this.credAppTPin,
     this.idType,
     this.idNumber,
     this.idName,
@@ -61,15 +65,17 @@ class WalletRecord {
       owner: json['owner']?.toString() ?? '',
       type: json['type']?.toString() ?? '',
       title: json['title']?.toString() ?? json['credBankName']?.toString() ?? json['cardLabel']?.toString() ?? json['idType']?.toString() ?? '',
-      textValue: json['textValue']?.toString() ?? '',
+      textValue: json['creds']?.toString() ?? json['textValue']?.toString() ?? '',
       savedAt: json['savedAt']?.toString() ?? json['timestamp']?.toString() ?? '',
-      credBankName: json['credBankName']?.toString(),
-      credUsername: json['credUsername']?.toString(),
-      credLoginPassword: json['credLoginPassword']?.toString(),
-      credTPassOrPin: json['credTPassOrPin']?.toString(),
-      credChannel: json['credChannel']?.toString(),
-      credCardPin: json['credCardPin']?.toString(),
-      credStatus: json['credStatus']?.toString(),
+      credBankName: json['credBankName']?.toString() ?? json['bankName']?.toString(),
+      credUsername: json['credUsername']?.toString() ?? json['username']?.toString(),
+      credLoginPassword: json['credLoginPassword']?.toString() ?? json['webPassword']?.toString(),
+      credTPassOrPin: json['credTPassOrPin']?.toString() ?? json['webTPin']?.toString(),
+      credChannel: json['credChannel']?.toString() ?? json['channel']?.toString(),
+      credCardPin: json['credCardPin']?.toString() ?? json['cardPin']?.toString(),
+      credStatus: json['acStatus']?.toString() ?? json['credStatus']?.toString() ?? json['status']?.toString(),
+      credAppLoginPin: json['credAppLoginPin']?.toString() ?? json['appPin']?.toString(),
+      credAppTPin: json['credAppTPin']?.toString() ?? json['appTPin']?.toString(),
       idType: json['idType']?.toString(),
       idNumber: json['idNumber']?.toString(),
       idName: json['idName']?.toString(),
@@ -89,7 +95,7 @@ class WalletRecord {
       'owner': owner,
       'type': type,
       'title': title,
-      'textValue': textValue,
+      'creds': textValue,
       'savedAt': savedAt,
       if (credBankName != null) 'credBankName': credBankName,
       if (credUsername != null) 'credUsername': credUsername,
@@ -97,7 +103,9 @@ class WalletRecord {
       if (credTPassOrPin != null) 'credTPassOrPin': credTPassOrPin,
       if (credChannel != null) 'credChannel': credChannel,
       if (credCardPin != null) 'credCardPin': credCardPin,
-      if (credStatus != null) 'credStatus': credStatus,
+      if (credStatus != null) 'acStatus': credStatus,
+      if (credAppLoginPin != null) 'credAppLoginPin': credAppLoginPin,
+      if (credAppTPin != null) 'credAppTPin': credAppTPin,
       if (idType != null) 'idType': idType,
       if (idNumber != null) 'idNumber': idNumber,
       if (idName != null) 'idName': idName,

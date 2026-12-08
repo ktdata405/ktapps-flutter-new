@@ -44,8 +44,24 @@ class WalletDetailScreen extends StatelessWidget {
     }
     if (entry.credUsername != null && entry.credUsername!.isNotEmpty) {
       sb.writeln('Username: ${entry.credUsername}');
-      sb.writeln('Password: ${entry.credLoginPassword}');
-      sb.writeln('T-PIN / PIN: ${entry.credTPassOrPin}');
+      if (entry.credLoginPassword != null && entry.credLoginPassword!.isNotEmpty) {
+        sb.writeln('Web Password: ${entry.credLoginPassword}');
+      }
+      if (entry.credTPassOrPin != null && entry.credTPassOrPin!.isNotEmpty) {
+        sb.writeln('Web T-PIN / PIN: ${entry.credTPassOrPin}');
+      }
+      if (entry.credAppLoginPin != null && entry.credAppLoginPin!.isNotEmpty) {
+        sb.writeln('App Login PIN: ${entry.credAppLoginPin}');
+      }
+      if (entry.credAppTPin != null && entry.credAppTPin!.isNotEmpty) {
+        sb.writeln('App T-Pin: ${entry.credAppTPin}');
+      }
+      if (entry.credCardPin != null && entry.credCardPin!.isNotEmpty) {
+        sb.writeln('Card PIN: ${entry.credCardPin}');
+      }
+      if (entry.credChannel != null && entry.credChannel!.isNotEmpty) {
+        sb.writeln('Channel: ${entry.credChannel}');
+      }
     }
     if (entry.textValue.isNotEmpty) {
       sb.writeln('Notes: ${entry.textValue}');
@@ -316,6 +332,13 @@ class WalletDetailScreen extends StatelessWidget {
             'Username: ${entry.credUsername ?? ''}',
             style: TextStyle(color: isDark ? Colors.white70 : Colors.black87, fontSize: 14),
           ),
+          if (entry.credChannel != null && entry.credChannel!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Channel: ${entry.credChannel}',
+              style: TextStyle(color: isDark ? Colors.cyanAccent : const Color(0xFF0E7490), fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ],
         ],
       ),
     );
@@ -343,9 +366,20 @@ class WalletDetailScreen extends StatelessWidget {
       fields.add({'label': 'Owner', 'value': entry.owner});
     } else {
       fields.add({'label': 'Username', 'value': entry.credUsername ?? ''});
-      fields.add({'label': 'Password', 'value': entry.credLoginPassword ?? ''});
+      if (entry.credLoginPassword != null && entry.credLoginPassword!.isNotEmpty) {
+        fields.add({'label': 'Web Login Password', 'value': entry.credLoginPassword!});
+      }
       if (entry.credTPassOrPin != null && entry.credTPassOrPin!.isNotEmpty) {
-        fields.add({'label': 'T-PIN / PIN', 'value': entry.credTPassOrPin!});
+        fields.add({'label': 'Web T-PIN / PIN', 'value': entry.credTPassOrPin!});
+      }
+      if (entry.credAppLoginPin != null && entry.credAppLoginPin!.isNotEmpty) {
+        fields.add({'label': 'App Login PIN', 'value': entry.credAppLoginPin!});
+      }
+      if (entry.credAppTPin != null && entry.credAppTPin!.isNotEmpty) {
+        fields.add({'label': 'App T-Pin', 'value': entry.credAppTPin!});
+      }
+      if (entry.credCardPin != null && entry.credCardPin!.isNotEmpty) {
+        fields.add({'label': 'Card PIN', 'value': entry.credCardPin!});
       }
       if (entry.credChannel != null && entry.credChannel!.isNotEmpty) {
         fields.add({'label': 'Channel', 'value': entry.credChannel!});

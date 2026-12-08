@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -27,6 +26,8 @@ class _WalletScreenState extends State<WalletScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _tPasswordController = TextEditingController();
+  final _appLoginPinController = TextEditingController();
+  final _appTPinController = TextEditingController();
   final _cardPinController = TextEditingController();
   String _channel = 'Both';
   String _bankStatus = 'Active';
@@ -289,12 +290,6 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
-  Color _getTypeColor() {
-    if (_selectedType == 'credential') return Colors.cyan.shade600;
-    if (_selectedType == 'id_card') return Colors.indigo.shade600;
-    return Colors.teal.shade600;
-  }
-
   Widget _buildCredentialForm() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
@@ -320,39 +315,59 @@ class _WalletScreenState extends State<WalletScreen> {
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          // Dropdown at the top of the Entry page for Web / Mobile App / Both
+          _buildDropdown('Web / Mobile App Channel', _channel, [
+            'Web',
+            'Mobile App',
+            'Both',
+          ], (v) => setState(() => _channel = v!)),
+          const SizedBox(height: 16),
           _Input(label: 'Bank Name', controller: _bankNameController),
           const SizedBox(height: 16),
           _Input(
             label: 'Username/Customer ID',
             controller: _usernameController,
           ),
-          const SizedBox(height: 16),
-          _Input(
-            label: 'Login Password',
-            controller: _passwordController,
-            isPassword: true,
-          ),
-          const SizedBox(height: 16),
-          _Input(
-            label: 'T-Password/T-PIN',
-            controller: _tPasswordController,
-            isPassword: true,
-          ),
-          const SizedBox(height: 16),
-          _buildDropdown('Web/Mobile App', _channel, [
-            'Web',
-            'Mobile App',
-            'Both',
-          ], (v) => setState(() => _channel = v!)),
+          if (_channel == 'Web' || _channel == 'Both') ...[
+            const SizedBox(height: 16),
+            _Input(
+              label: 'Web Login Password',
+              controller: _passwordController,
+              isPassword: true,
+            ),
+            const SizedBox(height: 16),
+            _Input(
+              label: 'Web T-Password/T-PIN',
+              controller: _tPasswordController,
+              isPassword: true,
+            ),
+          ],
+          if (_channel == 'Mobile App' || _channel == 'Both') ...[
+            const SizedBox(height: 16),
+            _Input(
+              label: 'App Login PIN',
+              controller: _appLoginPinController,
+              isPassword: true,
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            _Input(
+              label: 'App T-Pin',
+              controller: _appTPinController,
+              isPassword: true,
+              keyboardType: TextInputType.number,
+            ),
+          ],
           const SizedBox(height: 16),
           _Input(
             label: 'Card PIN',
             controller: _cardPinController,
             isPassword: true,
+            keyboardType: TextInputType.number,
           ),
           const SizedBox(height: 16),
-          _buildDropdown('Status', _bankStatus, [
+          _buildDropdown('A/C Status', _bankStatus, [
             'Active',
             'Inactive',
             'Blocked',
@@ -562,22 +577,29 @@ class _WalletScreenState extends State<WalletScreen> {
     };
 
     if (_selectedType == 'credential') {
+      final credsSummary = 'Username: ${_usernameController.text} | Channel: $_channel | Status: $_bankStatus';
+
       payload.addAll({
         'title': _bankNameController.text,
-        'textValue':
-            'Username: ${_usernameController.text}\nPassword: ${_passwordController.text}\nT-PIN: ${_tPasswordController.text}\nChannel: $_channel\nPIN: ${_cardPinController.text}\nStatus: $_bankStatus',
+        'creds': credsSummary,
+        'textValue': credsSummary,
         'credBankName': _bankNameController.text,
         'credUsername': _usernameController.text,
-        'credLoginPassword': _passwordController.text,
-        'credTPassOrPin': _tPasswordController.text,
+        'credLoginPassword': _channel != 'Mobile App' ? _passwordController.text : '',
+        'credTPassOrPin': _channel != 'Mobile App' ? _tPasswordController.text : '',
+        'credAppLoginPin': _channel != 'Web' ? _appLoginPinController.text : '',
+        'credAppTPin': _channel != 'Web' ? _appTPinController.text : '',
         'credChannel': _channel,
         'credCardPin': _cardPinController.text,
+        'acStatus': _bankStatus,
         'credStatus': _bankStatus,
       });
     } else if (_selectedType == 'id_card') {
       final actualIdType = _idType == 'Other' ? _customIdTypeController.text.trim() : _idType;
       payload.addAll({
         'title': actualIdType.isEmpty ? 'Other ID' : actualIdType,
+        'creds': 'ID: ${_idNumberController.text}',
+        'textValue': 'ID: ${_idNumberController.text}',
         'idType': actualIdType.isEmpty ? 'Other ID' : actualIdType,
         'idNumber': _idNumberController.text,
         'idName': _idNameController.text,
@@ -589,6 +611,8 @@ class _WalletScreenState extends State<WalletScreen> {
     } else {
       payload.addAll({
         'title': _cardLabelController.text,
+        'creds': 'Card: ${_cardNumberController.text}',
+        'textValue': 'Card: ${_cardNumberController.text}',
         'cardLabel': _cardLabelController.text,
         'cardNumber': _cardNumberController.text,
         'cardExpiry': _cardExpiryController.text,
@@ -616,6 +640,8 @@ class _WalletScreenState extends State<WalletScreen> {
     _usernameController.clear();
     _passwordController.clear();
     _tPasswordController.clear();
+    _appLoginPinController.clear();
+    _appTPinController.clear();
     _cardPinController.clear();
     _idNumberController.clear();
     _idNameController.clear();
@@ -629,79 +655,15 @@ class _WalletScreenState extends State<WalletScreen> {
       _validFrom = null;
       _validTo = null;
       _idType = 'Aadhaar Card';
+      _channel = 'Both';
+      _bankStatus = 'Active';
     });
-  }
-
-  Widget _buildBgEffects() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: [_getTypeColor().withValues(alpha: 0.3), Colors.transparent],
-        ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : Colors.white,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              _selectedType == 'credential'
-                  ? Icons.account_balance
-                  : _selectedType == 'id_card'
-                  ? Icons.badge
-                  : Icons.credit_card,
-              color: _getTypeColor(),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'VAULT MODE: ${_selectedType.toUpperCase()}',
-              style: TextStyle(
-                color: _getTypeColor(),
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _buildLoader() {
     return Container(
       color: Colors.black.withValues(alpha: 0.8),
       child: const Center(child: CircularProgressIndicator()),
-    );
-  }
-
-  Widget _buildBackgroundOrbs() {
-    return Stack(
-      children: [
-        Positioned(
-          top: -100,
-          left: -100,
-          child: _Orb(
-            color: Colors.indigoAccent.withValues(alpha: 0.1),
-            size: 400,
-          ),
-        ),
-        Positioned(
-          bottom: -100,
-          right: -100,
-          child: _Orb(
-            color: Colors.cyanAccent.withValues(alpha: 0.1),
-            size: 400,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -873,50 +835,4 @@ class _DateBtn extends StatelessWidget {
       ],
     );
   }
-}
-
-class _Orb extends StatelessWidget {
-  final Color color;
-  final double size;
-  const _Orb({required this.color, required this.size});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 80, sigmaY: 80),
-        child: Container(color: Colors.transparent),
-      ),
-    );
-  }
-}
-
-class _GridBackground extends StatelessWidget {
-  const _GridBackground();
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(size: Size.infinite, painter: _GridPainter());
-  }
-}
-
-class _GridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint =
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.01)
-          ..strokeWidth = 1.0;
-    const step = 40.0;
-    for (double i = 0; i < size.width; i += step) {
-      canvas.drawLine(Offset(i, 0), Offset(i, size.height), paint);
-    }
-    for (double i = 0; i < size.height; i += step) {
-      canvas.drawLine(Offset(0, i), Offset(size.width, i), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

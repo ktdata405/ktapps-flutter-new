@@ -5,7 +5,7 @@ import 'wallet_models.dart';
 
 class WalletService {
   static const String _endpoint =
-      'https://script.google.com/macros/s/AKfycbzriCs20F6sDiMxqH5ioyioAAwIVqH3hXAVWlnkktFZ-wwvytlnTx6KIhrPs3gFo4n8/exec';
+      'https://script.google.com/macros/s/AKfycbxqDEdopwPL6GnqFlJ8__afFDdxmOIwNsn5GJ0vTvwnIJovQEVhAnHqjIAZ7KWxnHHK/exec';
 
   Future<List<WalletRecord>> fetchEntries() async {
     try {

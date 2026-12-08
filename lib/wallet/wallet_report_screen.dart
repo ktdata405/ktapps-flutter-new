@@ -21,7 +21,7 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
 
   String _searchQuery = '';
   String _ownerFilter = '';
-  String _typeFilter = 'id_card';
+  String _typeFilter = 'credential';
 
   @override
   void initState() {
@@ -46,7 +46,8 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
             e.owner.toLowerCase().contains(_searchQuery.toLowerCase()) ||
             e.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
             (e.idNumber ?? '').toLowerCase().contains(_searchQuery.toLowerCase()) ||
-            (e.cardNumber ?? '').toLowerCase().contains(_searchQuery.toLowerCase());
+            (e.cardNumber ?? '').toLowerCase().contains(_searchQuery.toLowerCase()) ||
+            (e.credUsername ?? '').toLowerCase().contains(_searchQuery.toLowerCase());
         final matchesOwner = _ownerFilter.isEmpty || e.owner == _ownerFilter;
         final matchesType = _typeFilter.isEmpty || e.type == _typeFilter;
         return matchesSearch && matchesOwner && matchesType;
@@ -216,6 +217,15 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
       child: Row(
         children: [
           _buildFilterChip(
+            'Credentials',
+            _typeFilter == 'credential',
+            () => setState(() {
+              _typeFilter = _typeFilter == 'credential' ? '' : 'credential';
+              _applyFilters();
+            }),
+          ),
+          const SizedBox(width: 8),
+          _buildFilterChip(
             'IDs',
             _typeFilter == 'id_card',
             () => setState(() {
@@ -229,15 +239,6 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
             _typeFilter == 'card',
             () => setState(() {
               _typeFilter = _typeFilter == 'card' ? '' : 'card';
-              _applyFilters();
-            }),
-          ),
-          const SizedBox(width: 8),
-          _buildFilterChip(
-            'Credentials',
-            _typeFilter == 'credential',
-            () => setState(() {
-              _typeFilter = _typeFilter == 'credential' ? '' : 'credential';
               _applyFilters();
             }),
           ),
@@ -319,6 +320,16 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
         final owner = ownersList[groupIndex];
         final records = grouped[owner]!;
 
+        // Chunk records into pairs of 2 for 2-records-per-line layout
+        final List<List<WalletRecord>> pairs = [];
+        for (int i = 0; i < records.length; i += 2) {
+          final chunk = <WalletRecord>[records[i]];
+          if (i + 1 < records.length) {
+            chunk.add(records[i + 1]);
+          }
+          pairs.add(chunk);
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -389,16 +400,33 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
                 ],
               ),
             ),
-            // Records under this Name Category
-            ...records.asMap().entries.map((entryMap) {
-              final idx = entryMap.key;
-              final record = entryMap.value;
+            // Records pairs under this Name Category (2 records in a single line)
+            ...pairs.map((pair) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _buildRecordItemCard(
-                  entry: record,
-                  index: idx,
-                  onDelete: () => _confirmDelete(record),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _buildRecordItemCard(
+                        entry: pair[0],
+                        index: records.indexOf(pair[0]),
+                        onDelete: () => _confirmDelete(pair[0]),
+                      ),
+                    ),
+                    if (pair.length > 1) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _buildRecordItemCard(
+                          entry: pair[1],
+                          index: records.indexOf(pair[1]),
+                          onDelete: () => _confirmDelete(pair[1]),
+                        ),
+                      ),
+                    ] else ...[
+                      const SizedBox(width: 10),
+                      const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ],
                 ),
               );
             }),
@@ -437,17 +465,15 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
       borderColor = isDark ? const Color(0xFF0369A1) : const Color(0xFFBAE6FD);
     }
 
-    final nameText = entry.type == 'id_card'
-        ? ((entry.idName != null && entry.idName!.isNotEmpty) ? entry.idName! : entry.owner)
-        : entry.type == 'card'
-            ? (entry.cardHolder ?? entry.owner)
-            : entry.owner;
-
     final detailText = entry.type == 'id_card'
         ? (entry.idNumber ?? '')
         : entry.type == 'card'
             ? (entry.cardNumber ?? '')
-            : (entry.credUsername ?? '');
+            : ('Cust ID: ${entry.credUsername ?? ''}');
+
+    final subDetailText = entry.type == 'credential'
+        ? ('Channel: ${entry.credChannel ?? 'Both'}')
+        : '';
 
     final copyVal = entry.type == 'id_card'
         ? (entry.idNumber ?? '')
@@ -467,7 +493,7 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
       borderRadius: BorderRadius.circular(16),
       child: Container(
         height: 86, // Fixed height for all record boxes
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(16),
@@ -483,76 +509,78 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
         child: Row(
           children: [
             _getRecordIcon(entry),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Line 1: Type
+                  // Line 1: Title (Bank Name)
                   Text(
                     entry.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      fontSize: 14,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  // Line 2: Below -> Name
-                  Text(
-                    nameText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: isDark ? Colors.green : const Color(0xFF2563EB),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  // Line 3: Below -> Number / Details
+                  // Line 2: Cust ID
                   Text(
                     detailText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isDark ? Colors.cyan : const Color(0xFF475569),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.cyanAccent : const Color(0xFF2563EB),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
+                  if (subDetailText.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    // Line 3: Channel info under Cust ID
+                    Text(
+                      subDetailText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
             // Right side: Copy (top) and Delete (bottom) icons stacked vertically
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 SizedBox(
-                  width: 32,
-                  height: 32,
+                  width: 28,
+                  height: 28,
                   child: IconButton(
                     tooltip: 'Copy',
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     onPressed: () => _copyToClipboard(copyVal),
-                    icon: Icon(Icons.copy_rounded, size: 16, color: isDark ? Colors.white70 : const Color(0xFF1E293B)),
+                    icon: Icon(Icons.copy_rounded, size: 14, color: isDark ? Colors.white70 : const Color(0xFF1E293B)),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 SizedBox(
-                  width: 32,
-                  height: 32,
+                  width: 28,
+                  height: 28,
                   child: IconButton(
                     tooltip: 'Delete',
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.redAccent),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 14, color: Colors.redAccent),
                   ),
                 ),
               ],
@@ -564,11 +592,33 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
   }
 
   Widget _getRecordIcon(WalletRecord entry) {
+    if (entry.type == 'credential') {
+      final initial = entry.owner.isNotEmpty ? entry.owner[0].toUpperCase() : 'K';
+      return Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: Colors.cyanAccent.withValues(alpha: 0.2),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.5)),
+        ),
+        child: Center(
+          child: Text(
+            initial,
+            style: const TextStyle(
+              color: Colors.cyanAccent,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+      );
+    }
     final t = entry.title.toLowerCase();
     if (t.contains('aadhaar')) {
       return Container(
-        width: 52,
-        height: 44,
+        width: 42,
+        height: 38,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(10),
@@ -577,11 +627,11 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: const [
-            Icon(Icons.fingerprint_rounded, color: Color(0xFFDC2626), size: 20),
+            Icon(Icons.fingerprint_rounded, color: Color(0xFFDC2626), size: 16),
             SizedBox(height: 1),
             Text(
               'AADHAAR',
-              style: TextStyle(color: Color(0xFFDC2626), fontSize: 7, fontWeight: FontWeight.w900),
+              style: TextStyle(color: Color(0xFFDC2626), fontSize: 6, fontWeight: FontWeight.w900),
             ),
           ],
         ),
@@ -589,8 +639,8 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
     }
     if (t.contains('pan')) {
       return Container(
-        width: 52,
-        height: 44,
+        width: 42,
+        height: 38,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(10),
@@ -599,19 +649,19 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: const [
-            Icon(Icons.person_rounded, color: Color(0xFF1E40AF), size: 18),
+            Icon(Icons.person_rounded, color: Color(0xFF1E40AF), size: 16),
             SizedBox(height: 1),
             Text(
               'PAN',
-              style: TextStyle(color: Color(0xFF1E40AF), fontSize: 8, fontWeight: FontWeight.w900),
+              style: TextStyle(color: Color(0xFF1E40AF), fontSize: 7, fontWeight: FontWeight.w900),
             ),
           ],
         ),
       );
     }
     return Container(
-      width: 52,
-      height: 44,
+      width: 42,
+      height: 38,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
@@ -619,9 +669,9 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
       ),
       child: Center(
         child: Icon(
-          entry.type == 'credential' ? Icons.key_rounded : entry.type == 'card' ? Icons.credit_card_rounded : Icons.badge_rounded,
+          entry.type == 'card' ? Icons.credit_card_rounded : Icons.badge_rounded,
           color: const Color(0xFF475569),
-          size: 20,
+          size: 18,
         ),
       ),
     );
