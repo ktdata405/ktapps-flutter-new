@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 
 class MilkService {
   static const String milkSheetUrl =
-      'https://script.google.com/macros/s/AKfycbw9HPgLQojIqypEKeaCpwdZtdXmM7gqANY8LFWLWUAe5CNexRLTyrrX6JLFmiZC03B4CQ/exec';
+      'https://script.google.com/macros/s/AKfycbxYqu5j8N_e7scLB4amMnvuN5RvoRh29-IXgghM7LDAQislb_NXJ0ZltwlszKbVxi_9RA/exec';
 
   // Cache for monthly data to avoid multiple hits for same month
   // Key: sheetName (e.g., "Jan 2024")
@@ -71,6 +71,34 @@ class MilkService {
     if (sheetName != null) {
       _monthlyCache.remove(sheetName);
     }
+  }
+
+  Future<void> saveBulkData(List<Map<String, dynamic>> records) async {
+    final payload = {
+      'type': 'milk',
+      'action': 'bulkAdd',
+      'records': records,
+    };
+    final response = await http.post(
+      Uri.parse(milkSheetUrl),
+      body: jsonEncode(payload),
+    );
+    if (response.statusCode >= 400) {
+      throw Exception('Failed to save bulk milk data: ${response.statusCode}');
+    }
+
+    final sheetNames = records.map((r) => _sheetNameFromDateStr(r['date'] as String)).toSet();
+    for (final sheetName in sheetNames) {
+      _monthlyCache.remove(sheetName);
+    }
+  }
+
+  String _sheetNameFromDateStr(String dStr) {
+    final parts = dStr.split('/');
+    if (parts.length == 3) {
+      return '${parts[1]} ${parts[2]}';
+    }
+    return '';
   }
 
   Future<Map<String, dynamic>> fetchReport({String? month, int? year, bool fetchAll = false}) async {

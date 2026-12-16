@@ -13,6 +13,30 @@ const _unitPrice = 80.0;
 const _defaultMorning = 1.5;
 const _defaultEvening = 0.5;
 
+class BulkRowItem {
+  final DateTime date;
+  final TextEditingController morningController;
+  final TextEditingController eveningController;
+  final TextEditingController remarksController;
+  bool isSaved;
+
+  BulkRowItem({
+    required this.date,
+    required double defaultMorning,
+    required double defaultEvening,
+    String remarks = '',
+    this.isSaved = false,
+  })  : morningController = TextEditingController(text: defaultMorning.toString()),
+        eveningController = TextEditingController(text: defaultEvening.toString()),
+        remarksController = TextEditingController(text: remarks);
+
+  void dispose() {
+    morningController.dispose();
+    eveningController.dispose();
+    remarksController.dispose();
+  }
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // MilkScreen
 // ════════════════════════════════════════════════════════════════════════════
@@ -27,13 +51,14 @@ class MilkScreen extends StatefulWidget {
 class _MilkScreenState extends State<MilkScreen> {
   final MilkService _milkService = MilkService();
 
-  // ── date ─────────────────────────────────────────────────────────────────
+  // ── date & mode ──────────────────────────────────────────────────────────
   DateTime _selectedDate = getIndiaTime();
   String _saveStatus = 'checking'; // checking, saved, draft, no-data
   bool _isLoading = false;
   String _loadingText = '';
+  bool _isBulkEntry = false; // false = Single Entry, true = Bulk Entry
 
-  // ── inputs ──────────────────────────────────────────────────────────────
+  // ── inputs (Single Entry) ────────────────────────────────────────────────
   final TextEditingController _morningController =
       TextEditingController(text: _defaultMorning.toString());
   final TextEditingController _eveningController =
@@ -46,10 +71,23 @@ class _MilkScreenState extends State<MilkScreen> {
   String _collectionMode = 'both';
   final ScrollController _collectionModeScrollController = ScrollController();
 
-  // ── calendar accordion ────────────────────────────────────────────────────
+  // ── calendar accordion & dates ────────────────────────────────────────────
   bool _calendarOpen = false;
   final List<String> _existingDates = [];
-  final Map<String, String> _dateStageMap = {}; // date string → 'draft' | 'completed'
+
+  // ── inputs (Bulk Entry) ──────────────────────────────────────────────────
+  DateTime _bulkStartDate = DateTime(getIndiaTime().year, getIndiaTime().month, 1);
+  DateTime _bulkEndDate = getIndiaTime();
+  final List<BulkRowItem> _bulkRows = [];
+  bool _showOnlyMissingData = true;
+
+  List<BulkRowItem> get _filteredBulkRows {
+    if (!_showOnlyMissingData) return _bulkRows;
+    return _bulkRows.where((item) {
+      final dateStr = _fmtDDMMMYYYY(item.date);
+      return !_existingDates.contains(dateStr);
+    }).toList();
+  }
 
   // ─────────────────────────────────────────────────────────────────────────
   @override
@@ -58,6 +96,7 @@ class _MilkScreenState extends State<MilkScreen> {
     if (widget.initialDate != null) {
       _selectedDate = widget.initialDate!;
     }
+    _initBulkRows();
     _fetchDataForDate(_selectedDate);
     _morningController.addListener(_calculateDaily);
     _eveningController.addListener(_calculateDaily);
@@ -72,10 +111,34 @@ class _MilkScreenState extends State<MilkScreen> {
     _advancePaidController.dispose();
     _amountTakenController.dispose();
     _collectionModeScrollController.dispose();
+    for (var r in _bulkRows) {
+      r.dispose();
+    }
     super.dispose();
   }
 
+  void _initBulkRows() {
+    for (var r in _bulkRows) {
+      r.dispose();
+    }
+    _bulkRows.clear();
+    DateTime current = _bulkStartDate;
+    while (!current.isAfter(_bulkEndDate) && _bulkRows.length < 35) {
+      _bulkRows.add(BulkRowItem(
+        date: current,
+        defaultMorning: _defaultMorning,
+        defaultEvening: _defaultEvening,
+      ));
+      current = current.add(const Duration(days: 1));
+    }
+  }
+
   // ── helpers ───────────────────────────────────────────────────────────────
+  int get _bulkDaysCount {
+    if (_bulkEndDate.isBefore(_bulkStartDate)) return 1;
+    return _bulkEndDate.difference(_bulkStartDate).inDays + 1;
+  }
+
   String _fmtDDMMMYYYY(DateTime d) {
     return '${d.day.toString().padLeft(2, '0')}/${ktMonths[d.month - 1]}/${d.year}';
   }
@@ -112,13 +175,10 @@ class _MilkScreenState extends State<MilkScreen> {
       final sheetName = _sheetNameFromDate(date);
       final formattedDate = _fmtDDMMMYYYY(date);
 
-      // Use the optimized service call that returns both rows and calendar dates
       final dataResult = await _milkService.fetchDataForDate(formattedDate, sheetName);
       final datesResult = (dataResult['dates'] as List? ?? []).cast<String>();
-
       final rows = dataResult['rows'] as List;
 
-      // Update calendar state
       _existingDates.clear();
       _existingDates.addAll(datesResult);
 
@@ -137,10 +197,6 @@ class _MilkScreenState extends State<MilkScreen> {
         _advancePaidController.text = record.advancePaid == 0 ? '' : record.advancePaid.toStringAsFixed(2);
         _amountTakenController.text = record.amountTaken == 0 ? '' : record.amountTaken.toStringAsFixed(2);
 
-        if (_isDailyCostManual) {
-          _toggleDailyCostEdit();
-        }
-
         setState(() {
           _saveStatus = record.stage.toLowerCase() == 'draft' ? 'draft' : 'saved';
         });
@@ -151,9 +207,6 @@ class _MilkScreenState extends State<MilkScreen> {
         _remarksController.clear();
         _advancePaidController.clear();
         _amountTakenController.clear();
-        if (_isDailyCostManual) {
-          _toggleDailyCostEdit();
-        }
         setState(() => _saveStatus = 'no-data');
       }
     } catch (e) {
@@ -164,17 +217,19 @@ class _MilkScreenState extends State<MilkScreen> {
     }
   }
 
-  // ── Toggle daily cost edit ────────────────────────────────────────────────
-  void _toggleDailyCostEdit() {
-    setState(() {
-      _isDailyCostManual = !_isDailyCostManual;
-      if (_isDailyCostManual) {
-        _dailyCostController.text = _dailyCost.toStringAsFixed(2);
+  Future<void> _fetchBulkDates() async {
+    try {
+      final sheetName = _sheetNameFromDate(_bulkStartDate);
+      final dates = await _milkService.fetchDatesForCalendar(sheetName);
+      if (mounted) {
+        setState(() {
+          _existingDates.clear();
+          _existingDates.addAll(dates);
+        });
       }
-    });
+    } catch (_) {}
   }
 
-  // ── Clear inputs ──────────────────────────────────────────────────────────
   void _clearInputs() {
     setState(() {
       _morningController.text = _defaultMorning.toString();
@@ -183,13 +238,9 @@ class _MilkScreenState extends State<MilkScreen> {
       _remarksController.clear();
       _advancePaidController.clear();
       _amountTakenController.clear();
-      if (_isDailyCostManual) {
-        _toggleDailyCostEdit();
-      }
     });
   }
 
-  // ── Change date ───────────────────────────────────────────────────────────
   void _changeDate(int days) {
     final next = _selectedDate.add(Duration(days: days));
     if (next.isAfter(getIndiaTime())) return;
@@ -197,7 +248,6 @@ class _MilkScreenState extends State<MilkScreen> {
     _fetchDataForDate(next);
   }
 
-  // ── Save data ─────────────────────────────────────────────────────────────
   Future<void> _saveMilkData(String status) async {
     final morning = _morningValue;
     final evening = _eveningValue;
@@ -219,7 +269,6 @@ class _MilkScreenState extends State<MilkScreen> {
     });
 
     final date = _fmtDDMMMYYYY(_selectedDate);
-
     final payload = {
       'type': 'milk',
       'action': 'add',
@@ -236,19 +285,11 @@ class _MilkScreenState extends State<MilkScreen> {
 
     try {
       await _milkService.saveData(payload);
-
       setState(() {
         _saveStatus = normalizedStage == 'draft' ? 'draft' : 'saved';
       });
-
-      _showAlert(
-        'Success',
-        'Data saved successfully! Stage: ${normalizedStage == 'draft' ? 'Draft' : 'Completed'}',
-      );
-
+      _showAlert('Success', 'Data saved successfully!');
       _clearInputs();
-
-      // Move to next day
       final nextDay = _selectedDate.add(const Duration(days: 1));
       if (!nextDay.isAfter(getIndiaTime())) {
         setState(() => _selectedDate = nextDay);
@@ -256,6 +297,88 @@ class _MilkScreenState extends State<MilkScreen> {
       }
     } catch (e) {
       _showAlert('Error', 'Error saving data: $e', isError: true);
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _saveSingleBulkRow(BulkRowItem item) async {
+    final morning = double.tryParse(item.morningController.text) ?? 0;
+    final evening = double.tryParse(item.eveningController.text) ?? 0;
+    final remarks = item.remarksController.text;
+    final dateStr = _fmtDDMMMYYYY(item.date);
+    final dailyCost = (morning + evening) * _unitPrice;
+
+    setState(() {
+      _isLoading = true;
+      _loadingText = 'Saving record for $dateStr...';
+    });
+
+    try {
+      final payload = {
+        'type': 'milk',
+        'action': 'add',
+        'date': dateStr,
+        'morning': morning,
+        'evening': evening,
+        'unitPrice': _unitPrice,
+        'dailyCost': dailyCost,
+        'advancePaid': 0,
+        'amountTaken': 0,
+        'remarks': remarks,
+        'stage': 'completed',
+      };
+      await _milkService.saveData(payload);
+      setState(() {
+        item.isSaved = true;
+      });
+      _showAlert('Success', 'Saved record for $dateStr');
+      _fetchBulkDates();
+    } catch (e) {
+      _showAlert('Error', 'Failed to save: $e', isError: true);
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _saveAllBulkRows() async {
+    final rowsToSave = _filteredBulkRows;
+    if (rowsToSave.isEmpty) {
+      _showAlert('Info', 'No missing days to save');
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _loadingText = 'Saving all bulk records...';
+    });
+
+    try {
+      final List<Map<String, dynamic>> records = [];
+      for (var item in rowsToSave) {
+        final morning = double.tryParse(item.morningController.text) ?? 0;
+        final evening = double.tryParse(item.eveningController.text) ?? 0;
+        final remarks = item.remarksController.text;
+        final dateStr = _fmtDDMMMYYYY(item.date);
+        final dailyCost = (morning + evening) * _unitPrice;
+        records.add({
+          'date': dateStr,
+          'morning': morning,
+          'evening': evening,
+          'unitPrice': _unitPrice,
+          'dailyCost': dailyCost,
+          'advancePaid': 0,
+          'amountTaken': 0,
+          'remarks': remarks,
+          'stage': 'completed',
+        });
+      }
+
+      await _milkService.saveBulkData(records);
+      _showAlert('Success', 'Successfully saved all ${rowsToSave.length} bulk records!');
+      _fetchBulkDates();
+    } catch (e) {
+      _showAlert('Error', 'Error saving all bulk data: $e', isError: true);
     } finally {
       setState(() => _isLoading = false);
     }
@@ -283,6 +406,49 @@ class _MilkScreenState extends State<MilkScreen> {
     }
   }
 
+  Future<void> _pickBulkStartDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _bulkStartDate,
+      firstDate: DateTime(2020),
+      lastDate: getIndiaTime(),
+      builder: (ctx, child) => Theme(
+          data: ThemeData.dark()
+              .copyWith(colorScheme: const ColorScheme.dark(primary: ktPrimary)),
+          child: child!),
+    );
+    if (picked != null) {
+      setState(() {
+        _bulkStartDate = picked;
+        if (_bulkEndDate.isBefore(_bulkStartDate)) {
+          _bulkEndDate = _bulkStartDate;
+        }
+        _initBulkRows();
+      });
+      _fetchBulkDates();
+    }
+  }
+
+  Future<void> _pickBulkEndDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _bulkEndDate,
+      firstDate: _bulkStartDate,
+      lastDate: getIndiaTime(),
+      builder: (ctx, child) => Theme(
+          data: ThemeData.dark()
+              .copyWith(colorScheme: const ColorScheme.dark(primary: ktPrimary)),
+          child: child!),
+    );
+    if (picked != null) {
+      setState(() {
+        _bulkEndDate = picked;
+        _initBulkRows();
+      });
+      _fetchBulkDates();
+    }
+  }
+
   // ════════════════════════════════════════════════════════════════════════════
   // BUILD
   // ════════════════════════════════════════════════════════════════════════════
@@ -299,22 +465,30 @@ class _MilkScreenState extends State<MilkScreen> {
               child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(children: [
-              _buildDateNavigator(),
+              _buildEntryTypeChipGroup(),
               const SizedBox(height: 12),
-              _buildCollectionModeSelector(),
-              const SizedBox(height: 10),
-              _buildCollectionInputs(),
-              const SizedBox(height: 12),
-              _buildTotalsCard(),
-              const SizedBox(height: 12),
-              _buildAdjustmentsInput(),
-              const SizedBox(height: 12),
-              _buildRemarksInput(),
+              if (!_isBulkEntry) ...[
+                _buildDateNavigator(),
+                const SizedBox(height: 12),
+                _buildCollectionModeSelector(),
+                const SizedBox(height: 10),
+                _buildCollectionInputs(),
+                const SizedBox(height: 12),
+                _buildTotalsCard(),
+                const SizedBox(height: 12),
+                _buildAdjustmentsInput(),
+                const SizedBox(height: 12),
+                _buildRemarksInput(),
+              ] else ...[
+                _buildBulkDateRangeSelector(),
+                const SizedBox(height: 12),
+                ..._filteredBulkRows.asMap().entries.map((e) => _buildBulkRowItemCard(e.value, e.key)),
+              ],
             ]),
           )),
-          _buildBottomBar(),
+          _isBulkEntry ? _buildBulkBottomBar() : _buildBottomBar(),
         ]),
-        if (_calendarOpen)
+        if (_calendarOpen && !_isBulkEntry)
           Positioned(
             top: 8,
             right: 16,
@@ -324,14 +498,6 @@ class _MilkScreenState extends State<MilkScreen> {
       ]),
     );
   }
-
-  ThemeData _darkTheme() => ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: ktBgDark,
-        colorScheme: const ColorScheme.dark(
-            surface: ktCardBg, primary: ktPrimary, onSurface: ktTextWhite),
-        fontFamily: 'Plus Jakarta Sans',
-      );
 
   Widget _buildBgGlows() {
     return Stack(children: [
@@ -356,7 +522,6 @@ class _MilkScreenState extends State<MilkScreen> {
         ),
       );
 
-  // ── AppBar ────────────────────────────────────────────────────────────────
   AppBar _buildAppBar(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return AppBar(
@@ -399,43 +564,64 @@ class _MilkScreenState extends State<MilkScreen> {
     );
   }
 
-  Widget _calendarTitleBarBtn() => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: GestureDetector(
-          onTap: () => setState(() => _calendarOpen = !_calendarOpen),
-          child: Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              color: Colors.white.withValues(alpha: 0.05),
-              border: Border.all(color: ktBorderWhite5),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.calendar_month_outlined,
-                    color: ktTextGray400, size: 16),
-                const SizedBox(width: 6),
-                Text(_sheetNameFromDate(_selectedDate),
-                    style: const TextStyle(
-                        color: ktTextGray400,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700)),
-                const SizedBox(width: 2),
-                AnimatedRotation(
-                  turns: _calendarOpen ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(Icons.keyboard_arrow_down,
-                      color: ktTextGray400, size: 16),
+  // ── Single and Bulk Entry Chip Group (Tabs) ────────────────────────────────
+  Widget _buildEntryTypeChipGroup() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark ? ktCardBg : Colors.grey.shade200,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ktPanelBorder),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => _isBulkEntry = false),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: !_isBulkEntry ? ktPrimary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ],
+                alignment: Alignment.center,
+                child: Text('Single',
+                    style: TextStyle(
+                        color: !_isBulkEntry ? Colors.white : ktTextGray400,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13)),
+              ),
             ),
           ),
-        ),
-      );
+          const SizedBox(width: 4),
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() => _isBulkEntry = true);
+                _fetchBulkDates();
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: _isBulkEntry ? ktPrimary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Text('Bulk',
+                    style: TextStyle(
+                        color: _isBulkEntry ? Colors.white : ktTextGray400,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-
-  // ── Date Navigator ────────────────────────────────────────────────────────
   Widget _buildDateNavigator() => Container(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         decoration: BoxDecoration(
@@ -538,7 +724,6 @@ class _MilkScreenState extends State<MilkScreen> {
     );
   }
 
-  // ── Calendar accordion ────────────────────────────────────────────────────
   Widget _buildCalendarAccordion() => ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 315),
         child: Container(
@@ -589,46 +774,9 @@ class _MilkScreenState extends State<MilkScreen> {
                   ),
                 ),
               ),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280),
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _legendDot(ktEmerald.withValues(alpha: 0.2),
-                              ktEmerald.withValues(alpha: 0.4), 'Data'),
-                          const SizedBox(width: 8),
-                          _legendDot(Colors.white.withValues(alpha: 0.04),
-                              Colors.white.withValues(alpha: 0.08), 'Empty'),
-                        ]),
-                  ),
-                ),
-              ),
             ],
           ]),
         ),
-      );
-
-  Widget _legendDot(Color bg, Color border, String label) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-              width: 9,
-              height: 9,
-              decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(2),
-                  border: Border.all(color: border))),
-          const SizedBox(width: 4),
-          Text(label,
-              style: const TextStyle(
-                  color: ktTextGray500,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8)),
-        ],
       );
 
   Widget _buildCalGrid() {
@@ -697,13 +845,6 @@ class _MilkScreenState extends State<MilkScreen> {
                 color: bg,
                 borderRadius: BorderRadius.circular(5),
                 border: bc != null ? Border.all(color: bc) : null,
-                boxShadow: isSel
-                    ? [
-                        BoxShadow(
-                            color: ktPrimary.withValues(alpha: 0.3),
-                            blurRadius: 4)
-                      ]
-                    : null,
               ),
               child: Center(
                   child: Text('$day',
@@ -718,7 +859,6 @@ class _MilkScreenState extends State<MilkScreen> {
     ]);
   }
 
-  // ── Collection inputs ─────────────────────────────────────────────────────
   Widget _buildCollectionModeSelector() {
     const modes = <(String, String)>[
       ('both', 'Regular'),
@@ -729,38 +869,33 @@ class _MilkScreenState extends State<MilkScreen> {
     return SizedBox(
       height: 44,
       width: double.infinity,
-      child: Scrollbar(
+      child: ListView.separated(
         controller: _collectionModeScrollController,
-        thumbVisibility: true,
-        interactive: true,
-        child: ListView.separated(
-          controller: _collectionModeScrollController,
-          scrollDirection: Axis.horizontal,
-          itemCount: modes.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (context, index) {
-            final mode = modes[index];
-            final selected = _collectionMode == mode.$1;
-            return ChoiceChip(
-              label: Text(mode.$2),
-              selected: selected,
-              onSelected: (_) => _setCollectionMode(mode.$1),
-              selectedColor: ktPrimary.withValues(alpha: 0.28),
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? ktCardBg
-                  : Colors.white,
-              labelStyle: TextStyle(
-                color: selected ? ktPrimary : ktTextGray400,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-              side: BorderSide(
-                color: selected ? ktPrimary : ktPanelBorder,
-              ),
-              showCheckmark: false,
-            );
-          },
-        ),
+        scrollDirection: Axis.horizontal,
+        itemCount: modes.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final mode = modes[index];
+          final selected = _collectionMode == mode.$1;
+          return ChoiceChip(
+            label: Text(mode.$2),
+            selected: selected,
+            onSelected: (_) => _setCollectionMode(mode.$1),
+            selectedColor: ktPrimary.withValues(alpha: 0.28),
+            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                ? ktCardBg
+                : Colors.white,
+            labelStyle: TextStyle(
+              color: selected ? ktPrimary : ktTextGray400,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+            side: BorderSide(
+              color: selected ? ktPrimary : ktPanelBorder,
+            ),
+            showCheckmark: false,
+          );
+        },
       ),
     );
   }
@@ -769,7 +904,6 @@ class _MilkScreenState extends State<MilkScreen> {
     if (mode == _collectionMode) return;
     final previousMode = _collectionMode;
     setState(() => _collectionMode = mode);
-
     switch (mode) {
       case 'no_milk':
         _morningController.text = '0';
@@ -799,29 +933,6 @@ class _MilkScreenState extends State<MilkScreen> {
   }
 
   Widget _buildCollectionInputs() {
-    if (_collectionMode == 'no_milk') {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-        decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? ktCardBg.withValues(alpha: 0.6)
-              : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: ktPanelBorder),
-        ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.do_not_disturb_on_outlined, color: ktTextGray400),
-            SizedBox(width: 8),
-            Text('No milk collected today',
-                style: TextStyle(color: ktTextGray400, fontWeight: FontWeight.w700)),
-          ],
-        ),
-      );
-    }
-
     final showMorning = _collectionMode != 'evening_only';
     final showEvening = _collectionMode != 'morning_only';
     final fields = <Widget>[];
@@ -861,7 +972,6 @@ class _MilkScreenState extends State<MilkScreen> {
           color: Theme.of(context).brightness == Brightness.dark ? ktCardBg.withValues(alpha: 0.6) : Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20)],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label,
@@ -897,10 +1007,7 @@ class _MilkScreenState extends State<MilkScreen> {
                     fontFamily: 'monospace'),
                 decoration: const InputDecoration(
                   hintText: '0.0',
-                  hintStyle: TextStyle(color: ktTextGray500),
                   border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 ),
@@ -910,93 +1017,23 @@ class _MilkScreenState extends State<MilkScreen> {
         ]),
       );
 
-  // ── Totals card ───────────────────────────────────────────────────────────
   Widget _buildTotalsCard() => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: ktPrimary.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: ktPrimary.withValues(alpha: 0.3)),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20)],
         ),
-        child: Column(children: [
-          Row(children: [
-            Expanded(
-                child: _totalItem(KtStrings.dailyTotal,
-                    '${_dailyTotal.toStringAsFixed(1)} L', ktTextWhite)),
-            Expanded(
-                child: _totalItem(
-                    KtStrings.unitPrice, '₹${_unitPrice.toInt()}', ktTextWhite)),
-            Expanded(
-                child: Column(children: [
-              _totalItem(
-                  KtStrings.dailyCost, '₹${_dailyCost.toStringAsFixed(2)}', ktEmerald),
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: _toggleDailyCostEdit,
-                child: Text(
-                  _isDailyCostManual ? KtStrings.autoCost : KtStrings.editCost,
-                  style: TextStyle(
-                      color: ktPrimary.withValues(alpha: 0.8),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700),
-                ),
-              ),
-            ])),
-          ]),
-          if (_isDailyCostManual) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.only(top: 12),
-              decoration: BoxDecoration(
-                border: Border(
-                    top:
-                        BorderSide(color: ktWhite.withValues(alpha: 0.1))),
-              ),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(KtStrings.manualDailyCost,
-                        style: TextStyle(
-                            color: ktTextGray500,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1)),
-                    const SizedBox(height: 8),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: ktBlack.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: ktBorderWhite10),
-                      ),
-                      child: TextField(
-                        controller: _dailyCostController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*\.?\d*'))
-                        ],
-                        style: const TextStyle(
-                            color: ktEmerald,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            fontFamily: 'monospace'),
-                        decoration: const InputDecoration(
-                          hintText: '160.00',
-                          hintStyle: TextStyle(color: ktTextGray500),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 14),
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                  ]),
-            ),
-          ],
+        child: Row(children: [
+          Expanded(
+              child: _totalItem(KtStrings.dailyTotal,
+                  '${_dailyTotal.toStringAsFixed(1)} L', ktTextWhite)),
+          Expanded(
+              child: _totalItem(
+                  KtStrings.unitPrice, '₹${_unitPrice.toInt()}', ktTextWhite)),
+          Expanded(
+              child: _totalItem(
+                  KtStrings.dailyCost, '₹${_dailyCost.toStringAsFixed(2)}', ktEmerald)),
         ]),
       );
 
@@ -1018,14 +1055,12 @@ class _MilkScreenState extends State<MilkScreen> {
         ],
       );
 
-  // ── Adjustments input ───────────────────────────────────────────────────
   Widget _buildAdjustmentsInput() => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).brightness == Brightness.dark ? ktCardBg.withValues(alpha: 0.6) : Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: ktWhite.withValues(alpha: 0.1)),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20)],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text(KtStrings.adjustmentsOptional,
@@ -1055,11 +1090,6 @@ class _MilkScreenState extends State<MilkScreen> {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            KtStrings.adjustmentHint,
-            style: TextStyle(color: ktTextGray500, fontSize: 9),
           ),
         ]),
       );
@@ -1104,10 +1134,7 @@ class _MilkScreenState extends State<MilkScreen> {
                   fontFamily: 'monospace'),
               decoration: const InputDecoration(
                 hintText: '0.00',
-                hintStyle: TextStyle(color: ktTextGray500, fontSize: 12),
                 border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
                 contentPadding:
                     EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               ),
@@ -1116,14 +1143,12 @@ class _MilkScreenState extends State<MilkScreen> {
         ),
       ]);
 
-  // ── Remarks input ─────────────────────────────────────────────────────────
   Widget _buildRemarksInput() => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).brightness == Brightness.dark ? ktCardBg.withValues(alpha: 0.6) : Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: ktWhite.withValues(alpha: 0.1)),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20)],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text(KtStrings.remarksAddress,
@@ -1151,10 +1176,7 @@ class _MilkScreenState extends State<MilkScreen> {
                     color: ktTextGray400, fontSize: 14, height: 1.5),
                 decoration: const InputDecoration(
                   hintText: KtStrings.enterRemarks,
-                  hintStyle: TextStyle(color: ktTextGray500, fontSize: 13),
                   border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
@@ -1164,13 +1186,11 @@ class _MilkScreenState extends State<MilkScreen> {
         ]),
       );
 
-  // ── Bottom bar ────────────────────────────────────────────────────────────
   Widget _buildBottomBar() {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark ? ktBgDark.withValues(alpha: 0.9) : Colors.white,
         border: Border(top: BorderSide(color: Theme.of(context).brightness == Brightness.dark ? ktBorderWhite10 : Colors.black12)),
-        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 20)],
       ),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
@@ -1186,8 +1206,7 @@ class _MilkScreenState extends State<MilkScreen> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: ktBorderWhite5),
               ),
-              child: const Icon(Icons.delete_outline,
-                  color: ktTextGray400, size: 22),
+              child: const Icon(Icons.delete_outline, color: ktTextGray400, size: 22),
             ),
           ),
           const SizedBox(width: 12),
@@ -1205,11 +1224,7 @@ class _MilkScreenState extends State<MilkScreen> {
                   children: [
                     Icon(Icons.edit_note, color: Colors.white, size: 20),
                     SizedBox(width: 8),
-                    Text('Draft',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14)),
+                    Text('Draft', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
                   ],
                 ),
               ),
@@ -1222,23 +1237,329 @@ class _MilkScreenState extends State<MilkScreen> {
               child: Container(
                 height: 48,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [Color(0xFF6366F1), Color(0xFF3B82F6)]),
+                  gradient: const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF3B82F6)]),
                   borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                        color: ktPrimary.withValues(alpha: 0.3), blurRadius: 12)
-                  ],
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.check, color: Colors.white, size: 20),
                     SizedBox(width: 8),
-                    Text('Save',
+                    Text('Save', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Bulk UI Widgets (Inline inside MilkScreen) ────────────────────────────
+  Widget _buildBulkDateRangeSelector() => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).brightness == Brightness.dark ? ktCardBg : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: ktPanelBorder),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('BULK DATE RANGE',
+                  style: TextStyle(
+                      color: ktTextGray500,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: ktEmerald.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text('${_filteredBulkRows.length} / $_bulkDaysCount Days',
+                    style: const TextStyle(
+                        color: ktEmerald, fontSize: 10, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ktTextWhite,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  side: const BorderSide(color: ktBorderWhite10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: _pickBulkStartDate,
+                icon: const Icon(Icons.calendar_today, size: 14, color: ktPrimary),
+                label: Text('From: ${_fmtDDMMMYYYY(_bulkStartDate)}',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ktTextWhite,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  side: const BorderSide(color: ktBorderWhite10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: _pickBulkEndDate,
+                icon: const Icon(Icons.calendar_today, size: 14, color: ktPrimary),
+                label: Text('To: ${_fmtDDMMMYYYY(_bulkEndDate)}',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              SizedBox(
+                height: 24,
+                width: 24,
+                child: Checkbox(
+                  value: _showOnlyMissingData,
+                  onChanged: (val) {
+                    setState(() {
+                      _showOnlyMissingData = val ?? true;
+                    });
+                  },
+                  activeColor: ktPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text('Only Missing Days',
+                  style: TextStyle(color: ktTextGray400, fontSize: 11, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ]),
+      );
+
+  Widget _buildBulkRowItemCard(BulkRowItem item, int index) {
+    final dateStr = _fmtDDMMMYYYY(item.date);
+    final hasRecord = _existingDates.contains(dateStr);
+    final weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][item.date.weekday % 7];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark ? ktCardBg : Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // 1. Polished Date icon box (07 / Wed)
+          Container(
+            width: 35,
+            height: 35,
+            decoration: BoxDecoration(
+              gradient: hasRecord
+                  ? LinearGradient(colors: [ktEmerald.withValues(alpha: 0.25), ktEmerald.withValues(alpha: 0.15)])
+                  : const LinearGradient(colors: [Color(0xFF1E293B), Color(0xFF0F172A)]),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: hasRecord ? ktEmerald.withValues(alpha: 0.5) : ktBorderWhite10,
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${item.date.day.toString().padLeft(2, '0')}',
+                  style: TextStyle(
+                    color: hasRecord ? ktEmerald : ktRed500,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  weekday,
+                  style: TextStyle(
+                    color: hasRecord ? ktEmerald : ktTextGray400,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 2),
+
+          // 2. Compact single-line M & E inputs + Remarks (2 lines) below
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    // Morning Input (Single line compact)
+                    Expanded(
+                      child: Container(
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: ktBorderWhite10),
+                        ),
+                        child: Row(
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(left: 8, right: 4),
+                              child: Icon(Icons.wb_sunny_rounded, color: ktOrange500, size: 13),
+                            ),
+                            Expanded(
+                              child: TextField(
+                                controller: item.morningController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                style: TextStyle(
+                                  color: hasRecord ? ktEmerald : ktTextWhite,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'monospace',
+                                ),
+                                decoration: const InputDecoration(
+                                  hintText: '0.0',
+                                  hintStyle: TextStyle(color: ktTextGray500, fontSize: 10),
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(vertical: 10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    // Evening Input (Single line compact)
+                    Expanded(
+                      child: Container(
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: ktBorderWhite10),
+                        ),
+                        child: Row(
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(left: 8, right: 4),
+                              child: Icon(Icons.nightlight_round, color: ktGray200, size: 13),
+                            ),
+                            Expanded(
+                              child: TextField(
+                                controller: item.eveningController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                style: TextStyle(
+                                  color: hasRecord ? ktEmerald : ktTextWhite,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'monospace',
+                                ),
+                                decoration: const InputDecoration(
+                                  hintText: '0.0',
+                                  hintStyle: TextStyle(color: ktTextGray500, fontSize: 10),
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(vertical: 10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                // Remarks (2 lines high)
+                Container(
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: ktBorderWhite10),
+                  ),
+                  child: TextField(
+                    controller: item.remarksController,
+                    maxLines: 2,
+                    style: const TextStyle(color: ktTextGray400, fontSize: 12, height: 1.2),
+                    decoration: const InputDecoration(
+                      hintText: 'Remarks (optional)',
+                      hintStyle: TextStyle(color: ktTextGray500, fontSize: 12),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // 3. Polished Save icon button
+          GestureDetector(
+            onTap: () => _saveSingleBulkRow(item),
+            child: Container(
+              width: 30,
+              height: 30,
+              child: const Icon(Icons.save_rounded, color: Colors.white, size: 18),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBulkBottomBar() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark ? ktBgDark.withValues(alpha: 0.9) : Colors.white,
+        border: Border(top: BorderSide(color: Theme.of(context).brightness == Brightness.dark ? ktBorderWhite10 : Colors.black12)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: _initBulkRows,
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: ktBorderWhite5),
+              ),
+              child: const Icon(Icons.refresh, color: ktTextGray400, size: 22),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: GestureDetector(
+              onTap: _saveAllBulkRows,
+              child: Container(
+                height: 48,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF3B82F6)]),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('Save Bulk',
                         style: TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.bold,
                             fontSize: 14)),
                   ],
                 ),
@@ -1250,7 +1571,6 @@ class _MilkScreenState extends State<MilkScreen> {
     );
   }
 
-  // ── Loader ────────────────────────────────────────────────────────────────
   Widget _buildLoader() => Container(
         color: Colors.black.withValues(alpha: 0.6),
         child: Center(
