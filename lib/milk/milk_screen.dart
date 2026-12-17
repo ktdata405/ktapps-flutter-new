@@ -281,6 +281,7 @@ class _MilkScreenState extends State<MilkScreen> {
       'amountTaken': amountTaken,
       'remarks': remarks,
       'stage': normalizedStage,
+      'sheetName': _sheetNameFromDate(_selectedDate),
     };
 
     try {
@@ -327,6 +328,7 @@ class _MilkScreenState extends State<MilkScreen> {
         'amountTaken': 0,
         'remarks': remarks,
         'stage': 'completed',
+        'sheetName': _sheetNameFromDate(item.date),
       };
       await _milkService.saveData(payload);
       setState(() {

@@ -1,13 +1,14 @@
 /**
  * Google Apps Script for Milk Tracking
- * Sheet Name: Dynamic based on month/year (e.g., "Jan 2024") or active sheet
+ * Exact Column Order: Date, Morning, Evening, UnitPrice, Remarks, Status, DailyCost, AdvancePaid, AmountTaken, Stage, PaymentAmount, PaymentMode, PaymentRemarks, PaymentDate
  */
 
 function doGet(e) {
   try {
-    const sheetName = (e && e.parameter && e.parameter.sheetName) ? e.parameter.sheetName : 'Milk Data';
-    const fetchAll = (e && e.parameter && e.parameter.fetchAll) === 'true';
-    const datesOnly = (e && e.parameter && e.parameter.datesOnly) === 'true';
+    const params = (e && e.parameter) ? e.parameter : {};
+    const sheetName = params.sheetName || 'Milk Data';
+    const fetchAll = params.fetchAll === 'true';
+    const datesOnly = params.datesOnly === 'true';
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -16,63 +17,40 @@ function doGet(e) {
       let allData = [];
       sheets.forEach(s => {
         const name = s.getName();
-        if (new RegExp('^[A-Za-z]{3}\\s+\\d{4}$').test(name)) {
-          const rows = s.getDataRange().getValues();
-          if (rows.length > 1) {
-            for (let i = 1; i < rows.length; i++) {
-              const r = rows[i];
-              if (!r || r.length === 0 || r[1] === '' || r[1] === null) continue;
-              allData.push({
-                sheetName: name,
-                date: String(r[1] || ''),
-                morning: Number(r[2] || 0),
-                evening: Number(r[3] || 0),
-                unitPrice: Number(r[4] || 80),
-                dailyCost: Number(r[5] || 0),
-                advancePaid: Number(r[6] || 0),
-                amountTaken: Number(r[7] || 0),
-                remarks: String(r[8] || ''),
-                status: String(r[9] || 'Unpaid'),
-                stage: String(r[10] || 'completed'),
-                timestamp: String(r[11] || '')
-              });
-            }
+        const rows = s.getDataRange().getValues();
+        if (rows.length > 1) {
+          const headers = rows[0].map(h => String(h).trim().toLowerCase());
+          for (let i = 1; i < rows.length; i++) {
+            const r = rows[i];
+            if (!r || r.length === 0) continue;
+            const parsed = parseMilkRow(r, headers);
+            if (!parsed.date) continue;
+            allData.push({
+              sheetName: name,
+              ...parsed
+            });
           }
         }
       });
       return createJsonResponse({ success: true, data: allData });
     }
 
-    let sheet = ss.getSheetByName(sheetName);
-    if (!sheet) {
-      return createJsonResponse({ success: true, data: [], dates: [] });
-    }
-
+    let sheet = ss.getSheetByName(sheetName) || ss.getActiveSheet();
     const rows = sheet.getDataRange().getValues();
     if (rows.length <= 1) return createJsonResponse({ success: true, data: [], dates: [] });
 
+    const headers = rows[0].map(h => String(h).trim().toLowerCase());
     const list = [];
     const datesSet = new Set();
 
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i];
-      if (!r || r.length === 0 || r[1] === '' || r[1] === null) continue;
-      const dateStr = String(r[1] || '').trim();
-      if (dateStr) datesSet.add(dateStr);
+      if (!r || r.length === 0) continue;
+      const parsed = parseMilkRow(r, headers);
+      if (!parsed.date) continue;
 
-      list.push({
-        date: dateStr,
-        morning: Number(r[2] || 0),
-        evening: Number(r[3] || 0),
-        unitPrice: Number(r[4] || 80),
-        dailyCost: Number(r[5] || 0),
-        advancePaid: Number(r[6] || 0),
-        amountTaken: Number(r[7] || 0),
-        remarks: String(r[8] || ''),
-        status: String(r[9] || 'Unpaid'),
-        stage: String(r[10] || 'completed'),
-        timestamp: String(r[11] || '')
-      });
+      datesSet.add(parsed.date);
+      list.push(parsed);
     }
 
     if (datesOnly) {
@@ -121,18 +99,130 @@ function getSheetNameFromDate(dateStr) {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'MMM yyyy');
 }
 
+const MILK_HEADERS = [
+  'Date', 'Morning', 'Evening', 'UnitPrice', 'Remarks', 'Status',
+  'DailyCost', 'AdvancePaid', 'AmountTaken', 'Stage',
+  'PaymentAmount', 'PaymentMode', 'PaymentRemarks', 'PaymentDate'
+];
+
 function getOrCreateMilkSheet(sheetName) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(sheetName);
   if (!sheet) {
     sheet = ss.insertSheet(sheetName);
-    sheet.appendRow([
-      'S.No', 'Date', 'Morning', 'Evening', 'Unit Price', 'Daily Cost',
-      'Advance Paid', 'Amount Taken', 'Remarks', 'Status', 'Stage', 'Timestamp'
-    ]);
-    sheet.getRange(1, 1, 1, 12).setFontWeight('bold').setBackground('#4F46E5').setFontColor('#FFFFFF');
+    sheet.appendRow(MILK_HEADERS);
+    sheet.getRange(1, 1, 1, MILK_HEADERS.length).setFontWeight('bold').setBackground('#4F46E5').setFontColor('#FFFFFF');
   }
   return sheet;
+}
+
+function parseMilkRow(row, headers) {
+  let date = '';
+  let morning = 0;
+  let evening = 0;
+  let unitPrice = 80;
+  let remarks = '';
+  let status = 'Unpaid';
+  let dailyCost = 0;
+  let advancePaid = 0;
+  let amountTaken = 0;
+  let stage = 'completed';
+  let paymentAmount = 0;
+  let paymentMode = '';
+  let paymentRemarks = '';
+  let paymentDate = '';
+
+  if (headers && headers.length > 0) {
+    const getVal = (names) => {
+      for (let n of names) {
+        const idx = headers.indexOf(n.toLowerCase());
+        if (idx !== -1 && row[idx] !== undefined && row[idx] !== '') {
+          return row[idx];
+        }
+      }
+      return null;
+    };
+
+    const dVal = getVal(['date']);
+    if (dVal !== null) {
+      date = formatCellDate(dVal);
+    }
+    morning = Number(getVal(['morning', 'morning (l)', 'mng']) || 0);
+    evening = Number(getVal(['evening', 'evening (l)', 'eve']) || 0);
+    unitPrice = Number(getVal(['unitprice', 'unit price', 'rate']) || 80);
+    remarks = String(getVal(['remarks', 'remark', 'notes']) || '');
+    status = String(getVal(['status']) || 'Unpaid');
+    dailyCost = Number(getVal(['dailycost', 'daily cost', 'cost']) || (morning + evening) * unitPrice);
+    advancePaid = Number(getVal(['advancepaid', 'advance paid']) || 0);
+    amountTaken = Number(getVal(['amounttaken', 'amount taken']) || 0);
+    stage = String(getVal(['stage']) || 'completed');
+    paymentAmount = Number(getVal(['paymentamount', 'payment amount']) || 0);
+    paymentMode = String(getVal(['paymentmode', 'payment mode']) || '');
+    paymentRemarks = String(getVal(['paymentremarks', 'payment remarks']) || '');
+    paymentDate = String(getVal(['paymentdate', 'payment date']) || '');
+  }
+
+  // Intelligent fallback for date inspection
+  if (!date) {
+    for (let c = 0; c < row.length; c++) {
+      const val = row[c];
+      if (val === '' || val === null) continue;
+      if (val instanceof Date || (typeof val === 'string' && (val.includes('/') || val.includes('-') || val.includes('202')))) {
+        date = formatCellDate(val);
+        break;
+      }
+    }
+  }
+
+  // Fallback number inspection for morning/evening if 0
+  if (morning === 0 && evening === 0) {
+    const nums = [];
+    for (let c = 0; c < row.length; c++) {
+      const num = Number(row[c]);
+      if (!isNaN(num) && num !== 0 && String(row[c]) !== date) {
+        nums.push(num);
+      }
+    }
+    if (nums.length > 0) {
+      morning = nums[0] !== undefined ? nums[0] : 0;
+      if (nums.length > 1) evening = nums[1];
+    }
+  }
+
+  if (dailyCost === 0) {
+    dailyCost = (morning + evening) * unitPrice;
+  }
+
+  return {
+    date: date,
+    morning: morning,
+    evening: evening,
+    unitPrice: unitPrice,
+    remarks: remarks,
+    status: status,
+    dailyCost: dailyCost,
+    advancePaid: advancePaid,
+    amountTaken: amountTaken,
+    stage: stage,
+    paymentAmount: paymentAmount,
+    paymentMode: paymentMode,
+    paymentRemarks: paymentRemarks,
+    paymentDate: paymentDate
+  };
+}
+
+function formatCellDate(val) {
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone(), 'dd/MMM/yyyy');
+  }
+  const str = String(val).trim();
+  if (str.indexOf('/') !== -1 || str.indexOf('-') !== -1) {
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+      return Utilities.formatDate(parsed, Session.getScriptTimeZone(), 'dd/MMM/yyyy');
+    }
+  }
+  return str;
 }
 
 function addOrUpdateMilkRow_(data, sheetName) {
@@ -143,31 +233,33 @@ function addOrUpdateMilkRow_(data, sheetName) {
   const morning = Number(data.morning || 0);
   const evening = Number(data.evening || 0);
   const unitPrice = Number(data.unitPrice || 80);
+  const remarks = data.remarks || '';
+  const status = data.status || 'Unpaid';
   const dailyCost = Number(data.dailyCost || (morning + evening) * unitPrice);
   const advancePaid = Number(data.advancePaid || 0);
   const amountTaken = Number(data.amountTaken || 0);
-  const remarks = data.remarks || '';
   const stage = data.stage || 'completed';
-  const status = data.status || 'Unpaid';
-  const timestamp = new Date().toISOString();
+  const paymentAmount = Number(data.paymentAmount || 0);
+  const paymentMode = data.paymentMode || '';
+  const paymentRemarks = data.paymentRemarks || '';
+  const paymentDate = data.paymentDate || '';
+
+  const rowValues = [
+    targetDate, morning, evening, unitPrice, remarks, status,
+    dailyCost, advancePaid, amountTaken, stage,
+    paymentAmount, paymentMode, paymentRemarks, paymentDate
+  ];
 
   for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][1]).trim() === targetDate) {
+    // Check Date column (index 0)
+    if (String(rows[i][0]).trim() === targetDate) {
       const rowIndex = i + 1;
-      const sNo = rows[i][0] || String(i);
-      sheet.getRange(rowIndex, 1, 1, 12).setValues([[
-        sNo, targetDate, morning, evening, unitPrice, dailyCost,
-        advancePaid, amountTaken, remarks, rows[i][9] || status, stage, timestamp
-      ]]);
+      sheet.getRange(rowIndex, 1, 1, MILK_HEADERS.length).setValues([rowValues]);
       return createJsonResponse({ success: true, message: 'Milk record updated successfully' });
     }
   }
 
-  const sNo = String(rows.length);
-  sheet.appendRow([
-    sNo, targetDate, morning, evening, unitPrice, dailyCost,
-    advancePaid, amountTaken, remarks, status, stage, timestamp
-  ]);
+  sheet.appendRow(rowValues);
   return createJsonResponse({ success: true, message: 'Milk record added successfully' });
 }
 
@@ -178,7 +270,6 @@ function bulkAddMilkRows_(data) {
   }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const timestamp = new Date().toISOString();
 
   records.forEach(rec => {
     const sheetName = getSheetNameFromDate(rec.date);
@@ -189,33 +280,35 @@ function bulkAddMilkRows_(data) {
     const morning = Number(rec.morning || 0);
     const evening = Number(rec.evening || 0);
     const unitPrice = Number(rec.unitPrice || 80);
+    const remarks = rec.remarks || '';
+    const status = rec.status || 'Unpaid';
     const dailyCost = Number(rec.dailyCost || (morning + evening) * unitPrice);
     const advancePaid = Number(rec.advancePaid || 0);
     const amountTaken = Number(rec.amountTaken || 0);
-    const remarks = rec.remarks || '';
     const stage = rec.stage || 'completed';
-    const status = rec.status || 'Unpaid';
+    const paymentAmount = Number(rec.paymentAmount || 0);
+    const paymentMode = rec.paymentMode || '';
+    const paymentRemarks = rec.paymentRemarks || '';
+    const paymentDate = rec.paymentDate || '';
+
+    const rowValues = [
+      targetDate, morning, evening, unitPrice, remarks, status,
+      dailyCost, advancePaid, amountTaken, stage,
+      paymentAmount, paymentMode, paymentRemarks, paymentDate
+    ];
 
     let found = false;
     for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][1]).trim() === targetDate) {
+      if (String(rows[i][0]).trim() === targetDate) {
         const rowIndex = i + 1;
-        const sNo = rows[i][0] || String(i);
-        sheet.getRange(rowIndex, 1, 1, 12).setValues([[
-          sNo, targetDate, morning, evening, unitPrice, dailyCost,
-          advancePaid, amountTaken, remarks, rows[i][9] || status, stage, timestamp
-        ]]);
+        sheet.getRange(rowIndex, 1, 1, MILK_HEADERS.length).setValues([rowValues]);
         found = true;
         break;
       }
     }
 
     if (!found) {
-      const sNo = String(sheet.getLastRow());
-      sheet.appendRow([
-        sNo, targetDate, morning, evening, unitPrice, dailyCost,
-        advancePaid, amountTaken, remarks, status, stage, timestamp
-      ]);
+      sheet.appendRow(rowValues);
     }
   });
 
@@ -235,7 +328,7 @@ function markMonthPaid_(sheetName, status) {
     return createJsonResponse({ success: true, message: 'No records to update' });
   }
 
-  const statusColIdx = 9;
+  const statusColIdx = 5; // Status is 6th column (0-indexed 5)
   for (let i = 1; i < values.length; i++) {
     sheet.getRange(i + 1, statusColIdx + 1).setValue(status);
   }
@@ -243,7 +336,7 @@ function markMonthPaid_(sheetName, status) {
   return createJsonResponse({ success: true, message: 'Month marked as ' + status });
 }
 
-class _Dummy {} // dummy to satisfy parser if needed
+class _Dummy {}
 function createJsonResponse(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }

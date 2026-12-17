@@ -1,9 +1,10 @@
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 class MilkService {
   static const String milkSheetUrl =
-      'https://script.google.com/macros/s/AKfycbxYqu5j8N_e7scLB4amMnvuN5RvoRh29-IXgghM7LDAQislb_NXJ0ZltwlszKbVxi_9RA/exec';
+      'https://script.google.com/macros/s/AKfycby1t3jdNCejJmnucH8syd9y_CEX8rIKRoONslaJdxxQ56lwApdnPryKDUizryDJb6ZLqg/exec';
 
   // Cache for monthly data to avoid multiple hits for same month
   // Key: sheetName (e.g., "Jan 2024")
@@ -23,24 +24,29 @@ class MilkService {
       };
     }
 
-    final url = '$milkSheetUrl?sheetName=${Uri.encodeComponent(sheetName)}&t=${DateTime.now().millisecondsSinceEpoch}';
-    final response = await http.get(Uri.parse(url));
-    if (response.statusCode != 200) {
-      throw Exception('Failed to fetch milk data: ${response.statusCode}');
+    try {
+      final url = '$milkSheetUrl?sheetName=${Uri.encodeComponent(sheetName)}&action=list&t=${DateTime.now().millisecondsSinceEpoch}';
+      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
+      if (response.statusCode < 400) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        if (data['success'] == true) {
+          _monthlyCache[sheetName] = data;
+          final allRows = (data['data'] as List? ?? []);
+          final forDate = allRows.where((e) => (e['date'] ?? '') == formattedDate).toList();
+          final dates = allRows.map((e) => (e['date'] ?? '').toString()).toSet().toList();
+          return {
+            'rows': forDate,
+            'dates': dates,
+          };
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching milk data: $e');
     }
 
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    
-    // Store in monthly cache
-    _monthlyCache[sheetName] = data;
-
-    final allRows = (data['data'] as List? ?? []);
-    final forDate = allRows.where((e) => (e['date'] ?? '') == formattedDate).toList();
-    final dates = allRows.map((e) => (e['date'] ?? '').toString()).toSet().toList();
-    
     return {
-      'rows': forDate,
-      'dates': dates,
+      'rows': [],
+      'dates': [],
     };
   }
 
@@ -51,25 +57,40 @@ class MilkService {
       return allRows.map((e) => (e['date'] ?? '').toString()).toSet().toList();
     }
 
-    final url = '$milkSheetUrl?sheetName=${Uri.encodeComponent(sheetName)}&datesOnly=true';
-    final response = await http.get(Uri.parse(url));
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    return (data['dates'] as List? ?? []).cast<String>();
+    try {
+      final url = '$milkSheetUrl?sheetName=${Uri.encodeComponent(sheetName)}&datesOnly=true&t=${DateTime.now().millisecondsSinceEpoch}';
+      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
+      if (response.statusCode < 400) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        if (data['success'] == true) {
+          return (data['dates'] as List? ?? []).cast<String>();
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching calendar dates: $e');
+    }
+    return [];
   }
 
   Future<void> saveData(Map<String, dynamic> payload) async {
-    final response = await http.post(
-      Uri.parse(milkSheetUrl),
-      body: jsonEncode(payload),
-    );
-    if (response.statusCode >= 400) {
-      throw Exception('Failed to save milk data: ${response.statusCode}');
-    }
-
-    // Clear cache for the month so it refreshes on next fetch
     final sheetName = payload['sheetName'] as String?;
-    if (sheetName != null) {
-      _monthlyCache.remove(sheetName);
+    try {
+      final response = await http.post(
+        Uri.parse(milkSheetUrl),
+        body: jsonEncode(payload),
+      ).timeout(const Duration(seconds: 12));
+
+      if (response.statusCode >= 400) {
+        throw Exception('Failed to save milk data: ${response.statusCode}');
+      }
+
+      // Clear cache for the month so it refreshes on next fetch
+      if (sheetName != null) {
+        _monthlyCache.remove(sheetName);
+      }
+    } catch (e) {
+      debugPrint('Error saving milk data: $e');
+      rethrow;
     }
   }
 
@@ -79,17 +100,23 @@ class MilkService {
       'action': 'bulkAdd',
       'records': records,
     };
-    final response = await http.post(
-      Uri.parse(milkSheetUrl),
-      body: jsonEncode(payload),
-    );
-    if (response.statusCode >= 400) {
-      throw Exception('Failed to save bulk milk data: ${response.statusCode}');
-    }
+    try {
+      final response = await http.post(
+        Uri.parse(milkSheetUrl),
+        body: jsonEncode(payload),
+      ).timeout(const Duration(seconds: 15));
 
-    final sheetNames = records.map((r) => _sheetNameFromDateStr(r['date'] as String)).toSet();
-    for (final sheetName in sheetNames) {
-      _monthlyCache.remove(sheetName);
+      if (response.statusCode >= 400) {
+        throw Exception('Failed to save bulk milk data: ${response.statusCode}');
+      }
+
+      final sheetNames = records.map((r) => _sheetNameFromDateStr(r['date'] as String)).toSet();
+      for (final sheetName in sheetNames) {
+        _monthlyCache.remove(sheetName);
+      }
+    } catch (e) {
+      debugPrint('Error saving bulk milk data: $e');
+      rethrow;
     }
   }
 
@@ -109,8 +136,15 @@ class MilkService {
       url = '$milkSheetUrl?sheetName=${Uri.encodeComponent('$month $year')}&t=${DateTime.now().millisecondsSinceEpoch}';
     }
 
-    final response = await http.get(Uri.parse(url));
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    try {
+      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+      if (response.statusCode < 400) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      debugPrint('Error fetching report: $e');
+    }
+    return {'success': false, 'data': []};
   }
 
   Future<void> markMonthPaid(String sheetName) async {
@@ -120,15 +154,20 @@ class MilkService {
       'sheetName': sheetName,
       'status': 'Paid',
     };
-    final response = await http.post(
-      Uri.parse(milkSheetUrl),
-      body: jsonEncode(payload),
-    );
-    if (response.statusCode >= 400) {
-      throw Exception('Failed to mark month paid: ${response.statusCode}');
-    }
+    try {
+      final response = await http.post(
+        Uri.parse(milkSheetUrl),
+        body: jsonEncode(payload),
+      ).timeout(const Duration(seconds: 12));
 
-    // Clear cache for the month
-    _monthlyCache.remove(sheetName);
+      if (response.statusCode >= 400) {
+        throw Exception('Failed to mark month paid: ${response.statusCode}');
+      }
+
+      _monthlyCache.remove(sheetName);
+    } catch (e) {
+      debugPrint('Error marking month paid: $e');
+      rethrow;
+    }
   }
 }
