@@ -2,7 +2,8 @@ import 'package:intl/intl.dart';
 
 /// Returns the current time in India Standard Time (UTC+5:30)
 DateTime getIndiaTime() {
-  return DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+  final dt = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+  return DateTime(dt.year, dt.month, dt.day);
 }
 
 /// Formats a [DateTime] to "dd/MMM/yyyy (E)" format, e.g. "22/Sep/2026 (Mon)"

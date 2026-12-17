@@ -82,8 +82,15 @@ class _MilkScreenState extends State<MilkScreen> {
   bool _showOnlyMissingData = true;
 
   List<BulkRowItem> get _filteredBulkRows {
-    if (!_showOnlyMissingData) return _bulkRows;
-    return _bulkRows.where((item) {
+    final sorted = List<BulkRowItem>.from(_bulkRows)..sort((a, b) {
+      final aHas = _existingDates.contains(_fmtDDMMMYYYY(a.date));
+      final bHas = _existingDates.contains(_fmtDDMMMYYYY(b.date));
+      if (aHas == bHas) return a.date.compareTo(b.date);
+      return aHas ? 1 : -1; // Unsaved (false) comes before saved (true)
+    });
+
+    if (!_showOnlyMissingData) return sorted;
+    return sorted.where((item) {
       final dateStr = _fmtDDMMMYYYY(item.date);
       return !_existingDates.contains(dateStr);
     }).toList();
@@ -117,6 +124,8 @@ class _MilkScreenState extends State<MilkScreen> {
     super.dispose();
   }
 
+  final Map<String, MilkRecord> _monthRecordMap = {};
+
   void _initBulkRows() {
     for (var r in _bulkRows) {
       r.dispose();
@@ -124,12 +133,67 @@ class _MilkScreenState extends State<MilkScreen> {
     _bulkRows.clear();
     DateTime current = _bulkStartDate;
     while (!current.isAfter(_bulkEndDate) && _bulkRows.length < 35) {
+      final dateStr = _fmtDDMMMYYYY(current);
+      double m = _defaultMorning;
+      double e = _defaultEvening;
+      String rem = '';
+      bool saved = false;
+
+      if (_monthRecordMap.containsKey(dateStr)) {
+        final rec = _monthRecordMap[dateStr]!;
+        m = rec.morning;
+        e = rec.evening;
+        rem = rec.remarks;
+        saved = true;
+      }
+
       _bulkRows.add(BulkRowItem(
         date: current,
-        defaultMorning: _defaultMorning,
-        defaultEvening: _defaultEvening,
+        defaultMorning: m,
+        defaultEvening: e,
+        remarks: rem,
+        isSaved: saved,
       ));
       current = current.add(const Duration(days: 1));
+    }
+  }
+
+  Future<void> _fetchBulkRecords() async {
+    try {
+      final sheetName = _sheetNameFromDate(_bulkStartDate);
+      final res = await _milkService.fetchReport(
+        month: ktMonths[_bulkStartDate.month - 1],
+        year: _bulkStartDate.year,
+      );
+      final rows = (res['data'] as List? ?? [])
+          .map((r) => MilkRecord.fromJson(r as Map<String, dynamic>))
+          .toList();
+
+      if (mounted) {
+        setState(() {
+          _monthRecordMap.clear();
+          _existingDates.clear();
+          for (var rec in rows) {
+            if (rec.date.isNotEmpty) {
+              _monthRecordMap[rec.date] = rec;
+              _existingDates.add(rec.date);
+            }
+          }
+
+          for (var item in _bulkRows) {
+            final dateStr = _fmtDDMMMYYYY(item.date);
+            if (_monthRecordMap.containsKey(dateStr)) {
+              final rec = _monthRecordMap[dateStr]!;
+              item.morningController.text = rec.morning.toString();
+              item.eveningController.text = rec.evening.toString();
+              item.remarksController.text = rec.remarks;
+              item.isSaved = true;
+            }
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching bulk records: $e');
     }
   }
 
@@ -217,18 +281,7 @@ class _MilkScreenState extends State<MilkScreen> {
     }
   }
 
-  Future<void> _fetchBulkDates() async {
-    try {
-      final sheetName = _sheetNameFromDate(_bulkStartDate);
-      final dates = await _milkService.fetchDatesForCalendar(sheetName);
-      if (mounted) {
-        setState(() {
-          _existingDates.clear();
-          _existingDates.addAll(dates);
-        });
-      }
-    } catch (_) {}
-  }
+
 
   void _clearInputs() {
     setState(() {
@@ -335,7 +388,7 @@ class _MilkScreenState extends State<MilkScreen> {
         item.isSaved = true;
       });
       _showAlert('Success', 'Saved record for $dateStr');
-      _fetchBulkDates();
+      _fetchBulkRecords();
     } catch (e) {
       _showAlert('Error', 'Failed to save: $e', isError: true);
     } finally {
@@ -378,7 +431,7 @@ class _MilkScreenState extends State<MilkScreen> {
 
       await _milkService.saveBulkData(records);
       _showAlert('Success', 'Successfully saved all ${rowsToSave.length} bulk records!');
-      _fetchBulkDates();
+      _fetchBulkRecords();
     } catch (e) {
       _showAlert('Error', 'Error saving all bulk data: $e', isError: true);
     } finally {
@@ -427,7 +480,7 @@ class _MilkScreenState extends State<MilkScreen> {
         }
         _initBulkRows();
       });
-      _fetchBulkDates();
+      _fetchBulkRecords();
     }
   }
 
@@ -447,7 +500,7 @@ class _MilkScreenState extends State<MilkScreen> {
         _bulkEndDate = picked;
         _initBulkRows();
       });
-      _fetchBulkDates();
+      _fetchBulkRecords();
     }
   }
 
@@ -601,7 +654,7 @@ class _MilkScreenState extends State<MilkScreen> {
             child: GestureDetector(
               onTap: () {
                 setState(() => _isBulkEntry = true);
-                _fetchBulkDates();
+                _fetchBulkRecords();
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
@@ -1260,10 +1313,10 @@ class _MilkScreenState extends State<MilkScreen> {
 
   // ── Bulk UI Widgets (Inline inside MilkScreen) ────────────────────────────
   Widget _buildBulkDateRangeSelector() => Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Theme.of(context).brightness == Brightness.dark ? ktCardBg : Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: ktPanelBorder),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1276,15 +1329,35 @@ class _MilkScreenState extends State<MilkScreen> {
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.2)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: ktEmerald.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text('${_filteredBulkRows.length} / $_bulkDaysCount Days',
-                    style: const TextStyle(
-                        color: ktEmerald, fontSize: 10, fontWeight: FontWeight.w800)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: Checkbox(
+                      value: _showOnlyMissingData,
+                      onChanged: (val) {
+                        setState(() {
+                          _showOnlyMissingData = val ?? true;
+                        });
+                      },
+                      activeColor: ktPrimary,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: ktEmerald.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text('${_filteredBulkRows.length} / $_bulkDaysCount Days',
+                        style: const TextStyle(
+                            color: ktEmerald, fontSize: 10, fontWeight: FontWeight.w800)),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1294,7 +1367,7 @@ class _MilkScreenState extends State<MilkScreen> {
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: ktTextWhite,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                   side: const BorderSide(color: ktBorderWhite10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -1309,7 +1382,7 @@ class _MilkScreenState extends State<MilkScreen> {
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: ktTextWhite,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                   side: const BorderSide(color: ktBorderWhite10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -1320,27 +1393,6 @@ class _MilkScreenState extends State<MilkScreen> {
               ),
             ),
           ]),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              SizedBox(
-                height: 24,
-                width: 24,
-                child: Checkbox(
-                  value: _showOnlyMissingData,
-                  onChanged: (val) {
-                    setState(() {
-                      _showOnlyMissingData = val ?? true;
-                    });
-                  },
-                  activeColor: ktPrimary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Text('Only Missing Days',
-                  style: TextStyle(color: ktTextGray400, fontSize: 11, fontWeight: FontWeight.w700)),
-            ],
-          ),
         ]),
       );
 
@@ -1348,29 +1400,39 @@ class _MilkScreenState extends State<MilkScreen> {
     final dateStr = _fmtDDMMMYYYY(item.date);
     final hasRecord = _existingDates.contains(dateStr);
     final weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][item.date.weekday % 7];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Alternating row background colors for all records equally
+    final rowBg = index % 2 == 0
+        ? (isDark ? const Color(0xFF111827) : Colors.white)
+        : (isDark ? const Color(0xFF1F2937) : Colors.grey.shade50);
+
+    // Dark green bottom line if saved, dark orange otherwise
+    final borderColor = hasRecord ? const Color(0xFF047857) : const Color(0xFFC2410C);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 5),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark ? ktCardBg : Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        color: rowBg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border(
+          bottom: BorderSide(
+            color: borderColor,
+            width: 1.0,
+          ),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // 1. Polished Date icon box (07 / Wed)
           Container(
-            width: 35,
-            height: 35,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
-              gradient: hasRecord
-                  ? LinearGradient(colors: [ktEmerald.withValues(alpha: 0.25), ktEmerald.withValues(alpha: 0.15)])
-                  : const LinearGradient(colors: [Color(0xFF1E293B), Color(0xFF0F172A)]),
+              color: hasRecord ? ktEmerald.withValues(alpha: 0.25) : ktPrimary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: hasRecord ? ktEmerald.withValues(alpha: 0.5) : ktBorderWhite10,
-              ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1378,17 +1440,17 @@ class _MilkScreenState extends State<MilkScreen> {
                 Text(
                   '${item.date.day.toString().padLeft(2, '0')}',
                   style: TextStyle(
-                    color: hasRecord ? ktEmerald : ktRed500,
+                    color: hasRecord ? ktEmerald : ktTextWhite,
                     fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 Text(
                   weekday,
                   style: TextStyle(
                     color: hasRecord ? ktEmerald : ktTextGray400,
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 7,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -1494,7 +1556,7 @@ class _MilkScreenState extends State<MilkScreen> {
                   child: TextField(
                     controller: item.remarksController,
                     maxLines: 2,
-                    style: const TextStyle(color: ktTextGray400, fontSize: 12, height: 1.2),
+                    style: const TextStyle(color: ktTextWhite, fontSize: 12, height: 1.2),
                     decoration: const InputDecoration(
                       hintText: 'Remarks (optional)',
                       hintStyle: TextStyle(color: ktTextGray500, fontSize: 12),
