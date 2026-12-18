@@ -5,7 +5,7 @@ import 'wallet_models.dart';
 
 class WalletService {
   static const String _endpoint =
-      'https://script.google.com/macros/s/AKfycbxqDEdopwPL6GnqFlJ8__afFDdxmOIwNsn5GJ0vTvwnIJovQEVhAnHqjIAZ7KWxnHHK/exec';
+      'https://script.google.com/macros/s/AKfycbylSbnrsalvp2H_g67AzqRYIPEkrHbpEDCHPrdCSNsraG5XWqx3SkFtpWcQuG-y_6RF/exec';
 
   Future<List<WalletRecord>> fetchEntries() async {
     try {
@@ -68,6 +68,32 @@ class WalletService {
       return false;
     } catch (e) {
       debugPrint('Error deleting wallet entry: $e');
+      return false;
+    }
+  }
+
+  Future<bool> updateEntry(Map<String, dynamic> payload) async {
+    try {
+      final Map<String, String> params = {
+        'action': 'updateWalletEntry',
+        't': DateTime.now().millisecondsSinceEpoch.toString(),
+      };
+      
+      payload.forEach((key, value) {
+        if (value != null) {
+          params[key] = value.toString();
+        }
+      });
+      
+      final uri = Uri.parse(_endpoint).replace(queryParameters: params);
+      final response = await http.get(uri);
+      if (response.statusCode < 400) {
+        final data = json.decode(response.body);
+        return data['success'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('Error updating wallet entry: $e');
       return false;
     }
   }

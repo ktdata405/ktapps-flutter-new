@@ -34,6 +34,7 @@ const SHEET_CONFIG = {
 function doGet(e) {
   const action = (e.parameter.action || '').trim();
   if (action === 'addWalletEntry') return json(addWalletEntry_(e.parameter));
+  if (action === 'updateWalletEntry') return json(updateWalletEntry_(e.parameter));
   if (action === 'listWalletEntries') return json(listWalletEntries_());
   if (action === 'deleteWalletEntry') return json(deleteWalletEntry_(e.parameter.id));
   return json({ success: false, message: 'Unknown action' });
@@ -69,6 +70,13 @@ function decodeBase64_(encoded) {
   }
 }
 
+function updateWalletEntry_(p) {
+  const id = String(p.id || '').trim();
+  if (!id) return { success: false, message: 'Missing id' };
+  deleteWalletEntry_(id);
+  return addWalletEntry_(p);
+}
+
 function addWalletEntry_(p) {
   const type = String(p.type || '').trim();
   const config = SHEET_CONFIG[type];
@@ -77,7 +85,7 @@ function addWalletEntry_(p) {
   const sh = getOrCreateSheet_(config.sheetName, config.headers);
   const sheetHeaders = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   const idx = indexMap_(sheetHeaders);
-  const id = String(new Date().getTime());
+  const id = String(p.id || new Date().getTime());
   const row = new Array(sheetHeaders.length).fill('');
 
   setAt_(row, idx.id, id);
