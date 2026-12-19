@@ -1,13 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'wallet_models.dart';
+import 'wallet_service.dart';
+import 'wallet_constants.dart';
 import '../core_utils.dart';
 import '../core_ui_utils.dart';
 
-class WalletDetailScreen extends StatelessWidget {
+class WalletDetailScreen extends StatefulWidget {
   final WalletRecord entry;
 
   const WalletDetailScreen({super.key, required this.entry});
+
+  @override
+  State<WalletDetailScreen> createState() => _WalletDetailScreenState();
+}
+
+class _WalletDetailScreenState extends State<WalletDetailScreen> {
+  late WalletRecord _entry;
+
+  @override
+  void initState() {
+    super.initState();
+    _entry = widget.entry;
+  }
 
   String _formatAppDate(String? rawDate) {
     if (rawDate == null || rawDate.isEmpty) return '';
@@ -27,49 +42,316 @@ class WalletDetailScreen extends StatelessWidget {
 
   Future<void> _copyAllDetails(BuildContext context) async {
     final sb = StringBuffer();
-    sb.writeln('Title: ${entry.title}');
-    sb.writeln('Owner: ${entry.owner}');
-    sb.writeln('Type: ${entry.type}');
-    if (entry.idNumber != null && entry.idNumber!.isNotEmpty) {
-      sb.writeln('ID Number: ${entry.idNumber}');
-      sb.writeln('Name on ID: ${entry.idName}');
-      if (entry.validFrom != null) sb.writeln('Valid From: ${_formatAppDate(entry.validFrom)}');
-      if (entry.validTo != null) sb.writeln('Valid To: ${_formatAppDate(entry.validTo)}');
+    sb.writeln('Title: ${_entry.title}');
+    sb.writeln('Owner: ${_entry.owner}');
+    sb.writeln('Type: ${_entry.type}');
+    if (_entry.idNumber != null && _entry.idNumber!.isNotEmpty) {
+      sb.writeln('ID Number: ${_entry.idNumber}');
+      sb.writeln('Name on ID: ${_entry.idName}');
+      if (_entry.validFrom != null) sb.writeln('Valid From: ${_formatAppDate(_entry.validFrom)}');
+      if (_entry.validTo != null) sb.writeln('Valid To: ${_formatAppDate(_entry.validTo)}');
     }
-    if (entry.cardNumber != null && entry.cardNumber!.isNotEmpty) {
-      sb.writeln('Card Number: ${entry.cardNumber}');
-      sb.writeln('Card Holder: ${entry.cardHolder}');
-      sb.writeln('Expiry: ${entry.cardExpiry}');
-      sb.writeln('CVV: ${entry.cardCvv}');
+    if (_entry.cardNumber != null && _entry.cardNumber!.isNotEmpty) {
+      sb.writeln('Card Number: ${_entry.cardNumber}');
+      sb.writeln('Card Holder: ${_entry.cardHolder}');
+      sb.writeln('Expiry: ${_entry.cardExpiry}');
+      sb.writeln('CVV: ${_entry.cardCvv}');
     }
-    if (entry.credUsername != null && entry.credUsername!.isNotEmpty) {
-      sb.writeln('Username: ${entry.credUsername}');
-      if (entry.credLoginPassword != null && entry.credLoginPassword!.isNotEmpty) {
-        sb.writeln('Web Password: ${entry.credLoginPassword}');
+    if (_entry.credUsername != null && _entry.credUsername!.isNotEmpty) {
+      sb.writeln('Username: ${_entry.credUsername}');
+      if (_entry.credLoginPassword != null && _entry.credLoginPassword!.isNotEmpty) {
+        sb.writeln('Web Password: ${_entry.credLoginPassword}');
       }
-      if (entry.credTPassOrPin != null && entry.credTPassOrPin!.isNotEmpty) {
-        sb.writeln('Web T-PIN / PIN: ${entry.credTPassOrPin}');
+      if (_entry.credTPassOrPin != null && _entry.credTPassOrPin!.isNotEmpty) {
+        sb.writeln('Web T-PIN / PIN: ${_entry.credTPassOrPin}');
       }
-      if (entry.credAppLoginPin != null && entry.credAppLoginPin!.isNotEmpty) {
-        sb.writeln('App Login PIN: ${entry.credAppLoginPin}');
+      if (_entry.credAppLoginPin != null && _entry.credAppLoginPin!.isNotEmpty) {
+        sb.writeln('App Login PIN: ${_entry.credAppLoginPin}');
       }
-      if (entry.credAppTPin != null && entry.credAppTPin!.isNotEmpty) {
-        sb.writeln('App T-Pin: ${entry.credAppTPin}');
+      if (_entry.credAppTPin != null && _entry.credAppTPin!.isNotEmpty) {
+        sb.writeln('App T-Pin: ${_entry.credAppTPin}');
       }
-      if (entry.credCardPin != null && entry.credCardPin!.isNotEmpty) {
-        sb.writeln('Card PIN: ${entry.credCardPin}');
+      if (_entry.credCardPin != null && _entry.credCardPin!.isNotEmpty) {
+        sb.writeln('Card PIN: ${_entry.credCardPin}');
       }
-      if (entry.credChannel != null && entry.credChannel!.isNotEmpty) {
-        sb.writeln('Channel: ${entry.credChannel}');
+      if (_entry.credChannel != null && _entry.credChannel!.isNotEmpty) {
+        sb.writeln('Channel: ${_entry.credChannel}');
       }
     }
-    if (entry.textValue.isNotEmpty) {
-      sb.writeln('Notes: ${entry.textValue}');
+    if (_entry.textValue.isNotEmpty) {
+      sb.writeln('Notes: ${_entry.textValue}');
     }
 
     await Clipboard.setData(ClipboardData(text: sb.toString().trim()));
     if (!context.mounted) return;
     ktShowCustomToast(context, 'All details copied to clipboard');
+  }
+
+  Future<void> _showEditBottomSheet(BuildContext context) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final bankNameCtrl = TextEditingController(text: _entry.credBankName ?? _entry.title);
+    final usernameCtrl = TextEditingController(text: _entry.credUsername ?? '');
+    final passwordCtrl = TextEditingController(text: _entry.credLoginPassword ?? '');
+    final tPassCtrl = TextEditingController(text: _entry.credTPassOrPin ?? '');
+    final appLoginPinCtrl = TextEditingController(text: _entry.credAppLoginPin ?? '');
+    final appTPinCtrl = TextEditingController(text: _entry.credAppTPin ?? '');
+    final cardPinCtrl = TextEditingController(text: _entry.credCardPin ?? '');
+    String channel = _entry.credChannel ?? 'Both';
+    String status = _entry.credStatus ?? 'Active';
+
+    final idTypeCtrl = TextEditingController(text: _entry.idType ?? _entry.title);
+    final idNumberCtrl = TextEditingController(text: _entry.idNumber ?? '');
+    final idNameCtrl = TextEditingController(text: _entry.idName ?? '');
+    final validFromCtrl = TextEditingController(text: _entry.validFrom ?? '');
+    final validToCtrl = TextEditingController(text: _entry.validTo ?? '');
+
+    final cardLabelCtrl = TextEditingController(text: _entry.cardLabel ?? _entry.title);
+    final cardNumberCtrl = TextEditingController(text: _entry.cardNumber ?? '');
+    final cardExpiryCtrl = TextEditingController(text: _entry.cardExpiry ?? '');
+    final cardCvvCtrl = TextEditingController(text: _entry.cardCvv ?? '');
+    final cardHolderCtrl = TextEditingController(text: _entry.cardHolder ?? '');
+
+    String owner = _entry.owner;
+    bool saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setBottomSheetState) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 16,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black26,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Edit Record (${_entry.type.toUpperCase()})',
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: walletOwners.contains(owner) ? owner : walletOwners.first,
+                  decoration: const InputDecoration(labelText: 'Wallet Owner / Folder', border: OutlineInputBorder()),
+                  items: walletOwners.map((o) => DropdownMenuItem(value: o, child: Text(o))).toList(),
+                  onChanged: saving ? null : (v) => setBottomSheetState(() => owner = v!),
+                ),
+                const SizedBox(height: 12),
+
+                if (_entry.type == 'credential') ...[
+                  TextField(
+                    controller: bankNameCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Bank / Portal Name', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: usernameCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Username / Cust ID', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passwordCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Login Password', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: tPassCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Transaction Password / PIN', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: appLoginPinCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'App Login PIN', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: appTPinCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'App T-PIN', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: cardPinCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Card ATM PIN', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: ['Both', 'App', 'Web'].contains(channel) ? channel : 'Both',
+                    decoration: const InputDecoration(labelText: 'Channel', border: OutlineInputBorder()),
+                    items: ['Both', 'App', 'Web'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                    onChanged: saving ? null : (v) => setBottomSheetState(() => channel = v!),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: ['Active', 'Inactive', 'Blocked'].contains(status) ? status : 'Active',
+                    decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
+                    items: ['Active', 'Inactive', 'Blocked'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                    onChanged: saving ? null : (v) => setBottomSheetState(() => status = v!),
+                  ),
+                ] else if (_entry.type == 'id_card') ...[
+                  DropdownButtonFormField<String>(
+                    value: walletIdTypes.contains(idTypeCtrl.text) ? idTypeCtrl.text : walletIdTypes.first,
+                    decoration: const InputDecoration(labelText: 'ID Type', border: OutlineInputBorder()),
+                    items: walletIdTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+                    onChanged: saving ? null : (v) => setBottomSheetState(() => idTypeCtrl.text = v!),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: idNumberCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'ID Number', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: idNameCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Name on ID', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: validFromCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Valid From (e.g. 2020)', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: validToCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Valid To (e.g. Lifetime / 2030)', border: OutlineInputBorder()),
+                  ),
+                ] else if (_entry.type == 'card') ...[
+                  TextField(
+                    controller: cardLabelCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Card Label / Bank', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: cardNumberCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Card Number', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: cardExpiryCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Expiry (MM/YY)', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: cardCvvCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'CVV', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: cardHolderCtrl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(labelText: 'Card Holder Name', border: OutlineInputBorder()),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: saving ? null : () async {
+                    setBottomSheetState(() => saving = true);
+                    Map<String, dynamic> payload = {
+                      'id': _entry.id,
+                      'owner': owner,
+                      'type': _entry.type,
+                      'savedAt': _entry.savedAt,
+                    };
+
+                    if (_entry.type == 'credential') {
+                      payload['credBankName'] = bankNameCtrl.text;
+                      payload['title'] = bankNameCtrl.text;
+                      payload['credUsername'] = usernameCtrl.text;
+                      payload['credLoginPassword'] = passwordCtrl.text;
+                      payload['credTPassOrPin'] = tPassCtrl.text;
+                      payload['credAppLoginPin'] = appLoginPinCtrl.text;
+                      payload['credAppTPin'] = appTPinCtrl.text;
+                      payload['credCardPin'] = cardPinCtrl.text;
+                      payload['credChannel'] = channel;
+                      payload['acStatus'] = status;
+                    } else if (_entry.type == 'id_card') {
+                      payload['idType'] = idTypeCtrl.text;
+                      payload['title'] = idTypeCtrl.text;
+                      payload['idNumber'] = idNumberCtrl.text;
+                      payload['idName'] = idNameCtrl.text;
+                      payload['validFrom'] = validFromCtrl.text;
+                      payload['validTo'] = validToCtrl.text;
+                    } else if (_entry.type == 'card') {
+                      payload['cardLabel'] = cardLabelCtrl.text;
+                      payload['title'] = cardLabelCtrl.text;
+                      payload['cardNumber'] = cardNumberCtrl.text;
+                      payload['cardExpiry'] = cardExpiryCtrl.text;
+                      payload['cardCvv'] = cardCvvCtrl.text;
+                      payload['cardHolder'] = cardHolderCtrl.text;
+                    }
+
+                    final success = await WalletService().updateEntry(payload);
+                    if (!context.mounted) return;
+                    if (success) {
+                      Navigator.pop(context);
+                      ktShowCustomToast(context, 'Record updated successfully!');
+                      setState(() {
+                        _entry = WalletRecord.fromJson(payload);
+                      });
+                    } else {
+                      setBottomSheetState(() => saving = false);
+                      ktShowCustomToast(context, 'Failed to update record.');
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: saving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -87,7 +369,7 @@ class WalletDetailScreen extends StatelessWidget {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          entry.title,
+          _entry.title,
           style: TextStyle(
             color: isDark ? Colors.white : const Color(0xFF0F172A),
             fontWeight: FontWeight.w800,
@@ -108,7 +390,7 @@ class WalletDetailScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Edit',
             icon: Icon(Icons.edit_outlined, color: isDark ? Colors.white70 : Colors.black87),
-            onPressed: () => Navigator.pushNamed(context, '/wallet'),
+            onPressed: () => _showEditBottomSheet(context),
           ),
           const SizedBox(width: 4),
         ],
@@ -133,10 +415,10 @@ class WalletDetailScreen extends StatelessWidget {
   }
 
   Widget _buildCardPreview(BuildContext context, bool isDark) {
-    // ID Card Preview layout (resembling Aadhaar/PAN style card from image)
-    if (entry.type == 'id_card') {
-      final validFromStr = _formatAppDate(entry.validFrom);
-      final validToStr = _formatAppDate(entry.validTo);
+    // ID Card Preview layout
+    if (_entry.type == 'id_card') {
+      final validFromStr = _formatAppDate(_entry.validFrom);
+      final validToStr = _formatAppDate(_entry.validTo);
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -178,7 +460,7 @@ class WalletDetailScreen extends StatelessWidget {
                     border: Border.all(color: const Color(0xFFFDE68A)),
                   ),
                   child: Text(
-                    entry.title.toUpperCase(),
+                    _entry.title.toUpperCase(),
                     style: const TextStyle(color: Color(0xFFD97706), fontSize: 10, fontWeight: FontWeight.w900),
                   ),
                 ),
@@ -202,7 +484,7 @@ class WalletDetailScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        (entry.idName != null && entry.idName!.isNotEmpty) ? entry.idName! : entry.owner,
+                        (_entry.idName != null && _entry.idName!.isNotEmpty) ? _entry.idName! : _entry.owner,
                         style: const TextStyle(
                           color: Color(0xFF0F172A),
                           fontSize: 16,
@@ -217,7 +499,7 @@ class WalletDetailScreen extends StatelessWidget {
                         ),
                       const SizedBox(height: 12),
                       Text(
-                        entry.idNumber ?? '•••• •••• ••••',
+                        _entry.idNumber ?? '•••• •••• ••••',
                         style: const TextStyle(
                           color: Color(0xFF0F172A),
                           fontSize: 18,
@@ -236,7 +518,7 @@ class WalletDetailScreen extends StatelessWidget {
     }
 
     // Payment Card Preview layout
-    if (entry.type == 'card') {
+    if (_entry.type == 'card') {
       return Container(
         height: 180,
         padding: const EdgeInsets.all(20),
@@ -263,14 +545,14 @@ class WalletDetailScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  entry.title,
+                  _entry.title,
                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 const Icon(Icons.contactless_rounded, color: Colors.white, size: 28),
               ],
             ),
             Text(
-              entry.cardNumber ?? '•••• •••• •••• ••••',
+              _entry.cardNumber ?? '•••• •••• •••• ••••',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -285,14 +567,14 @@ class WalletDetailScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('CARD HOLDER', style: TextStyle(color: Colors.white70, fontSize: 8)),
-                    Text(entry.cardHolder ?? entry.owner, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text(_entry.cardHolder ?? _entry.owner, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                   ],
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('EXPIRES', style: TextStyle(color: Colors.white70, fontSize: 8)),
-                    Text(entry.cardExpiry ?? 'MM/YY', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text(_entry.cardExpiry ?? 'MM/YY', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ],
@@ -318,7 +600,7 @@ class WalletDetailScreen extends StatelessWidget {
               const Icon(Icons.key_rounded, color: Colors.indigoAccent, size: 28),
               const SizedBox(width: 12),
               Text(
-                entry.title,
+                _entry.title,
                 style: TextStyle(
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
                   fontSize: 18,
@@ -329,13 +611,13 @@ class WalletDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Username: ${entry.credUsername ?? ''}',
+            'Username: ${_entry.credUsername ?? ''}',
             style: TextStyle(color: isDark ? Colors.white70 : Colors.black87, fontSize: 14),
           ),
-          if (entry.credChannel != null && entry.credChannel!.isNotEmpty) ...[
+          if (_entry.credChannel != null && _entry.credChannel!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              'Channel: ${entry.credChannel}',
+              'Channel: ${_entry.credChannel}',
               style: TextStyle(color: isDark ? Colors.cyanAccent : const Color(0xFF0E7490), fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ],
@@ -347,51 +629,51 @@ class WalletDetailScreen extends StatelessWidget {
   Widget _buildDetailsList(BuildContext context, bool isDark) {
     final List<Map<String, String>> fields = [];
 
-    if (entry.type == 'id_card') {
-      fields.add({'label': 'ID Number', 'value': entry.idNumber ?? ''});
-      fields.add({'label': 'Full Name', 'value': (entry.idName != null && entry.idName!.isNotEmpty) ? entry.idName! : entry.owner});
-      if (entry.validFrom != null && entry.validFrom!.isNotEmpty) {
-        fields.add({'label': 'Valid From', 'value': _formatAppDate(entry.validFrom)});
+    if (_entry.type == 'id_card') {
+      fields.add({'label': 'ID Number', 'value': _entry.idNumber ?? ''});
+      fields.add({'label': 'Full Name', 'value': (_entry.idName != null && _entry.idName!.isNotEmpty) ? _entry.idName! : _entry.owner});
+      if (_entry.validFrom != null && _entry.validFrom!.isNotEmpty) {
+        fields.add({'label': 'Valid From', 'value': _formatAppDate(_entry.validFrom)});
       }
-      if (entry.validTo != null && entry.validTo!.isNotEmpty) {
-        fields.add({'label': 'Valid To', 'value': _formatAppDate(entry.validTo)});
+      if (_entry.validTo != null && _entry.validTo!.isNotEmpty) {
+        fields.add({'label': 'Valid To', 'value': _formatAppDate(_entry.validTo)});
       }
-      fields.add({'label': 'Owner / Folder', 'value': entry.owner});
-    } else if (entry.type == 'card') {
-      fields.add({'label': 'Card Number', 'value': entry.cardNumber ?? ''});
-      fields.add({'label': 'Card Holder', 'value': entry.cardHolder ?? entry.owner});
-      fields.add({'label': 'Expiry Date', 'value': entry.cardExpiry ?? ''});
-      fields.add({'label': 'CVV', 'value': entry.cardCvv ?? ''});
-      fields.add({'label': 'Label', 'value': entry.cardLabel ?? ''});
-      fields.add({'label': 'Owner', 'value': entry.owner});
+      fields.add({'label': 'Owner / Folder', 'value': _entry.owner});
+    } else if (_entry.type == 'card') {
+      fields.add({'label': 'Card Number', 'value': _entry.cardNumber ?? ''});
+      fields.add({'label': 'Card Holder', 'value': _entry.cardHolder ?? _entry.owner});
+      fields.add({'label': 'Expiry Date', 'value': _entry.cardExpiry ?? ''});
+      fields.add({'label': 'CVV', 'value': _entry.cardCvv ?? ''});
+      fields.add({'label': 'Label', 'value': _entry.cardLabel ?? ''});
+      fields.add({'label': 'Owner', 'value': _entry.owner});
     } else {
-      fields.add({'label': 'Username', 'value': entry.credUsername ?? ''});
-      if (entry.credLoginPassword != null && entry.credLoginPassword!.isNotEmpty) {
-        fields.add({'label': 'Web Login Password', 'value': entry.credLoginPassword!});
+      fields.add({'label': 'Username', 'value': _entry.credUsername ?? ''});
+      if (_entry.credLoginPassword != null && _entry.credLoginPassword!.isNotEmpty) {
+        fields.add({'label': 'Web Login Password', 'value': _entry.credLoginPassword!});
       }
-      if (entry.credTPassOrPin != null && entry.credTPassOrPin!.isNotEmpty) {
-        fields.add({'label': 'Web T-PIN / PIN', 'value': entry.credTPassOrPin!});
+      if (_entry.credTPassOrPin != null && _entry.credTPassOrPin!.isNotEmpty) {
+        fields.add({'label': 'Web T-PIN / PIN', 'value': _entry.credTPassOrPin!});
       }
-      if (entry.credAppLoginPin != null && entry.credAppLoginPin!.isNotEmpty) {
-        fields.add({'label': 'App Login PIN', 'value': entry.credAppLoginPin!});
+      if (_entry.credAppLoginPin != null && _entry.credAppLoginPin!.isNotEmpty) {
+        fields.add({'label': 'App Login PIN', 'value': _entry.credAppLoginPin!});
       }
-      if (entry.credAppTPin != null && entry.credAppTPin!.isNotEmpty) {
-        fields.add({'label': 'App T-Pin', 'value': entry.credAppTPin!});
+      if (_entry.credAppTPin != null && _entry.credAppTPin!.isNotEmpty) {
+        fields.add({'label': 'App T-Pin', 'value': _entry.credAppTPin!});
       }
-      if (entry.credCardPin != null && entry.credCardPin!.isNotEmpty) {
-        fields.add({'label': 'Card PIN', 'value': entry.credCardPin!});
+      if (_entry.credCardPin != null && _entry.credCardPin!.isNotEmpty) {
+        fields.add({'label': 'Card PIN', 'value': _entry.credCardPin!});
       }
-      if (entry.credChannel != null && entry.credChannel!.isNotEmpty) {
-        fields.add({'label': 'Channel', 'value': entry.credChannel!});
+      if (_entry.credChannel != null && _entry.credChannel!.isNotEmpty) {
+        fields.add({'label': 'Channel', 'value': _entry.credChannel!});
       }
-      if (entry.credStatus != null && entry.credStatus!.isNotEmpty) {
-        fields.add({'label': 'Status', 'value': entry.credStatus!});
+      if (_entry.credStatus != null && _entry.credStatus!.isNotEmpty) {
+        fields.add({'label': 'Status', 'value': _entry.credStatus!});
       }
-      fields.add({'label': 'Owner', 'value': entry.owner});
+      fields.add({'label': 'Owner', 'value': _entry.owner});
     }
 
-    if (entry.textValue.isNotEmpty) {
-      fields.add({'label': 'Notes', 'value': entry.textValue});
+    if (_entry.textValue.isNotEmpty) {
+      fields.add({'label': 'Notes', 'value': _entry.textValue});
     }
 
     return Column(

@@ -129,6 +129,14 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
           ),
           const SizedBox(width: 4),
           IconButton(
+            tooltip: 'Refresh',
+            onPressed: _fetchData,
+            icon: Icon(
+              Icons.refresh_rounded,
+              color: isDark ? Colors.white : const Color(0xFF1E293B),
+            ),
+          ),
+          IconButton(
             tooltip: 'Home',
             onPressed: () => Navigator.popUntil(context, (r) => r.isFirst),
             icon: Icon(
@@ -556,22 +564,10 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
               ),
             ),
             const SizedBox(width: 4),
-            // Right side: Edit (top), Copy (middle) and Delete (bottom) icons stacked vertically
+            // Right side: Copy (top) and Delete (bottom) icons stacked vertically
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: IconButton(
-                    tooltip: 'Edit',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => _showEditDialog(entry),
-                    icon: Icon(Icons.edit_outlined, size: 14, color: isDark ? Colors.white70 : const Color(0xFF1E293B)),
-                  ),
-                ),
-                const SizedBox(height: 2),
                 SizedBox(
                   width: 28,
                   height: 28,
@@ -777,225 +773,6 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
       setState(() => _loading = true);
       await _service.deleteEntry(entry.id);
       _fetchData();
-    }
-  }
-
-  Future<void> _showEditDialog(WalletRecord entry) async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final bankNameCtrl = TextEditingController(text: entry.credBankName ?? entry.title);
-    final usernameCtrl = TextEditingController(text: entry.credUsername ?? '');
-    final passwordCtrl = TextEditingController(text: entry.credLoginPassword ?? '');
-    final tPassCtrl = TextEditingController(text: entry.credTPassOrPin ?? '');
-    final appLoginPinCtrl = TextEditingController(text: entry.credAppLoginPin ?? '');
-    final appTPinCtrl = TextEditingController(text: entry.credAppTPin ?? '');
-    final cardPinCtrl = TextEditingController(text: entry.credCardPin ?? '');
-    String channel = entry.credChannel ?? 'Both';
-    String status = entry.credStatus ?? 'Active';
-
-    final idTypeCtrl = TextEditingController(text: entry.idType ?? entry.title);
-    final idNumberCtrl = TextEditingController(text: entry.idNumber ?? '');
-    final idNameCtrl = TextEditingController(text: entry.idName ?? '');
-    final validFromCtrl = TextEditingController(text: entry.validFrom ?? '');
-    final validToCtrl = TextEditingController(text: entry.validTo ?? '');
-
-    final cardLabelCtrl = TextEditingController(text: entry.cardLabel ?? entry.title);
-    final cardNumberCtrl = TextEditingController(text: entry.cardNumber ?? '');
-    final cardExpiryCtrl = TextEditingController(text: entry.cardExpiry ?? '');
-    final cardCvvCtrl = TextEditingController(text: entry.cardCvv ?? '');
-    final cardHolderCtrl = TextEditingController(text: entry.cardHolder ?? '');
-
-    String owner = entry.owner;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          title: Text(
-            'Edit Record (${entry.type.toUpperCase()})',
-            style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontWeight: FontWeight.w800),
-          ),
-          content: SizedBox(
-            width: 450,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  DropdownButtonFormField<String>(
-                    value: walletOwners.contains(owner) ? owner : walletOwners.first,
-                    decoration: const InputDecoration(labelText: 'Wallet Owner / Folder', border: OutlineInputBorder()),
-                    items: walletOwners.map((o) => DropdownMenuItem(value: o, child: Text(o))).toList(),
-                    onChanged: (v) => setDialogState(() => owner = v!),
-                  ),
-                  const SizedBox(height: 12),
-
-                  if (entry.type == 'credential') ...[
-                    TextField(
-                      controller: bankNameCtrl,
-                      decoration: const InputDecoration(labelText: 'Bank / Portal Name', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: usernameCtrl,
-                      decoration: const InputDecoration(labelText: 'Username / Cust ID', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: passwordCtrl,
-                      decoration: const InputDecoration(labelText: 'Login Password', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: tPassCtrl,
-                      decoration: const InputDecoration(labelText: 'Transaction Password / PIN', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: appLoginPinCtrl,
-                      decoration: const InputDecoration(labelText: 'App Login PIN', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: appTPinCtrl,
-                      decoration: const InputDecoration(labelText: 'App T-PIN', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: cardPinCtrl,
-                      decoration: const InputDecoration(labelText: 'Card ATM PIN', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: ['Both', 'App', 'Web'].contains(channel) ? channel : 'Both',
-                      decoration: const InputDecoration(labelText: 'Channel', border: OutlineInputBorder()),
-                      items: ['Both', 'App', 'Web'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                      onChanged: (v) => setDialogState(() => channel = v!),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: ['Active', 'Inactive', 'Blocked'].contains(status) ? status : 'Active',
-                      decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
-                      items: ['Active', 'Inactive', 'Blocked'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                      onChanged: (v) => setDialogState(() => status = v!),
-                    ),
-                  ] else if (entry.type == 'id_card') ...[
-                    DropdownButtonFormField<String>(
-                      value: walletIdTypes.contains(idTypeCtrl.text) ? idTypeCtrl.text : walletIdTypes.first,
-                      decoration: const InputDecoration(labelText: 'ID Type', border: OutlineInputBorder()),
-                      items: walletIdTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                      onChanged: (v) => setDialogState(() => idTypeCtrl.text = v!),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: idNumberCtrl,
-                      decoration: const InputDecoration(labelText: 'ID Number', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: idNameCtrl,
-                      decoration: const InputDecoration(labelText: 'Name on ID', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: validFromCtrl,
-                      decoration: const InputDecoration(labelText: 'Valid From (e.g. 2020)', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: validToCtrl,
-                      decoration: const InputDecoration(labelText: 'Valid To (e.g. Lifetime / 2030)', border: OutlineInputBorder()),
-                    ),
-                  ] else if (entry.type == 'card') ...[
-                    TextField(
-                      controller: cardLabelCtrl,
-                      decoration: const InputDecoration(labelText: 'Card Label / Bank', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: cardNumberCtrl,
-                      decoration: const InputDecoration(labelText: 'Card Number', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: cardExpiryCtrl,
-                      decoration: const InputDecoration(labelText: 'Expiry (MM/YY)', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: cardCvvCtrl,
-                      decoration: const InputDecoration(labelText: 'CVV', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: cardHolderCtrl,
-                      decoration: const InputDecoration(labelText: 'Card Holder Name', border: OutlineInputBorder()),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save Changes'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (confirmed == true) {
-      setState(() => _loading = true);
-      Map<String, dynamic> payload = {
-        'id': entry.id,
-        'owner': owner,
-        'type': entry.type,
-        'savedAt': entry.savedAt,
-      };
-
-      if (entry.type == 'credential') {
-        payload['credBankName'] = bankNameCtrl.text;
-        payload['title'] = bankNameCtrl.text;
-        payload['credUsername'] = usernameCtrl.text;
-        payload['credLoginPassword'] = passwordCtrl.text;
-        payload['credTPassOrPin'] = tPassCtrl.text;
-        payload['credAppLoginPin'] = appLoginPinCtrl.text;
-        payload['credAppTPin'] = appTPinCtrl.text;
-        payload['credCardPin'] = cardPinCtrl.text;
-        payload['credChannel'] = channel;
-        payload['acStatus'] = status;
-      } else if (entry.type == 'id_card') {
-        payload['idType'] = idTypeCtrl.text;
-        payload['title'] = idTypeCtrl.text;
-        payload['idNumber'] = idNumberCtrl.text;
-        payload['idName'] = idNameCtrl.text;
-        payload['validFrom'] = validFromCtrl.text;
-        payload['validTo'] = validToCtrl.text;
-      } else if (entry.type == 'card') {
-        payload['cardLabel'] = cardLabelCtrl.text;
-        payload['title'] = cardLabelCtrl.text;
-        payload['cardNumber'] = cardNumberCtrl.text;
-        payload['cardExpiry'] = cardExpiryCtrl.text;
-        payload['cardCvv'] = cardCvvCtrl.text;
-        payload['cardHolder'] = cardHolderCtrl.text;
-      }
-
-      final success = await _service.updateEntry(payload);
-      if (!mounted) return;
-      if (success) {
-        ktShowCustomToast(context, 'Record updated successfully!');
-        _fetchData();
-      } else {
-        setState(() => _loading = false);
-        ktShowCustomToast(context, 'Failed to update record.');
-      }
     }
   }
 }

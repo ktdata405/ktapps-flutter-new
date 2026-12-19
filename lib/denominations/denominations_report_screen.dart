@@ -164,47 +164,135 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
     );
   }
 
+  Widget _buildMonthSeparator(String monthKey, bool isDark) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark
+              ? [const Color(0xFF312E81), const Color(0xFF4338CA), const Color(0xFF6366F1)]
+              : [const Color(0xFF1E40AF), const Color(0xFF2563EB), const Color(0xFF3B82F6)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(Icons.calendar_month_rounded, size: 18, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            monthKey.toUpperCase(),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              'MONTH',
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildListView() {
     if (_rows.isEmpty) {
       return const Center(child: Text('No records found', style: TextStyle(color: ktTextGray400)));
     }
-    return ListView.separated(
+    final summaries = _monthlySummaries;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: _rows.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemCount: summaries.fold<int>(0, (sum, m) => sum + 1 + m.records.length),
       itemBuilder: (context, index) {
-        final row = _rows[index];
-        final dateRaw = row['Date']?.toString() ?? '-';
-        final date = ktParseDate(dateRaw);
-        final dateLabel = date == null ? dateRaw : ktFormatDate(date);
+        int currentIndex = 0;
+        for (final summary in summaries) {
+          if (currentIndex == index) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: _buildMonthSeparator(summary.monthKey, isDark),
+            );
+          }
+          currentIndex++;
 
-        final total = _formatCurrency(row['Total']);
-        final weekExp = _formatCurrency(row['Week Expenses']);
-        final atm = _formatCurrency(row['ATM Withdrawal']);
-        final adjust = _formatCurrency(row['Adjust Amount']);
-        final acPaid = _formatCurrency(row['A/C Paid']);
+          for (final row in summary.records) {
+            if (currentIndex == index) {
+              final dateRaw = row['Date']?.toString() ?? '-';
+              final date = ktParseDate(dateRaw);
+              final dateLabel = date == null ? dateRaw : ktFormatDate(date);
 
-        return KtMilkReportCard(
-          dateTitle: dateLabel,
-          leftTitle: 'Offering',
-          leftTitleColor: ktEmerald,
-          leftQtyLabel: 'Total',
-          leftQtyValue: total,
-          leftRateLabel: 'Week Exp',
-          leftRateValue: weekExp,
-          leftAmtLabel: 'ATM',
-          leftAmtValue: atm,
-          rightTitle: 'Effective Amounts',
-          rightTitleColor: ktAmber,
-          rightQtyLabel: 'A/C Paid',
-          rightQtyValue: acPaid,
-          rightRateLabel: 'Adjust',
-          rightRateValue: adjust,
-          rightAmtLabel: 'Total',
-          rightAmtValue: total,
-          onTap: () => _showDetails(row),
-        );
+              final total = _formatCurrency(row['Total']);
+              final weekExp = _formatCurrency(row['Week Expenses']);
+              final atm = _formatCurrency(row['ATM Withdrawal']);
+              final adjust = _formatCurrency(row['Adjust Amount']);
+              final acPaidVal = double.tryParse('${row['A/C Paid'] ?? 0}') ?? 0;
+              final acPaidColor = acPaidVal < 0 ? const Color(0xFF991B1B) : ktEmerald;
+              final acPaid = _formatCurrency(row['A/C Paid']);
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: KtMilkReportCard(
+                  dateTitle: dateLabel,
+                  leftTitle: 'Offering',
+                  leftTitleColor: ktEmerald,
+                  leftQtyLabel: 'Total',
+                  leftQtyValue: total,
+                  leftRateLabel: 'Week Exp',
+                  leftRateValue: weekExp,
+                  leftAmtLabel: 'ATM',
+                  leftAmtValue: atm,
+                  rightTitle: 'Effective Amounts',
+                  rightTitleColor: ktAmber,
+                  rightQtyLabel: 'A/C Paid / InBox',
+                  rightQtyValue: acPaid,
+                  rightQtyColor: acPaidColor,
+                  indicatorColor: acPaidColor,
+                  rightRateLabel: 'Adjust',
+                  rightRateValue: adjust,
+                  rightAmtLabel: 'Total',
+                  rightAmtValue: total,
+                  onTap: () => _showDetails(row),
+                ),
+              );
+            }
+            currentIndex++;
+          }
+        }
+        return const SizedBox.shrink();
       },
     );
   }
@@ -404,7 +492,7 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
                   _summaryMetricChip('Week Exp', _formatCurrency(summary.weekExpenses), ktRose, isMobile),
                   _summaryMetricChip('ATM', _formatCurrency(summary.atmWithdrawal), ktBlue, isMobile),
                   _summaryMetricChip('Adjust', _formatCurrency(summary.adjustAmount), ktAmber, isMobile),
-                  _summaryMetricChip('A/C Paid', _formatCurrency(summary.acPaid), ktViolet, isMobile),
+                  _summaryMetricChip('A/C Paid / InBox', _formatCurrency(summary.acPaid), summary.acPaid < 0 ? const Color(0xFF991B1B) : ktEmerald, isMobile),
                 ],
               ),
             ],
@@ -730,7 +818,7 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
                       _summaryMetricChip('Week Exp', _formatCurrency(summary.weekExpenses), ktRose, false),
                       _summaryMetricChip('ATM', _formatCurrency(summary.atmWithdrawal), ktBlue, false),
                       _summaryMetricChip('Adjust', _formatCurrency(summary.adjustAmount), ktAmber, false),
-                      _summaryMetricChip('A/C Paid', _formatCurrency(summary.acPaid), ktViolet, false),
+                      _summaryMetricChip('A/C Paid / InBox', _formatCurrency(summary.acPaid), summary.acPaid < 0 ? const Color(0xFF991B1B) : ktEmerald, false),
                     ],
                   ),
                 ],
@@ -892,10 +980,11 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
       }).toList(),
     );
 
+    final acPaidVal = double.tryParse('${row['A/C Paid'] ?? 0}') ?? 0;
     details.add({'label': 'Week Expenses', 'value': _formatCurrency(row['Week Expenses'], decimals: 2), 'color': ktRose});
     details.add({'label': 'Adjust Amount', 'value': _formatCurrency(row['Adjust Amount'], decimals: 2), 'color': ktAmber});
     details.add({'label': 'ATM Withdrawal', 'value': _formatCurrency(row['ATM Withdrawal'], decimals: 2), 'color': ktBlue});
-    details.add({'label': 'A/C Paid', 'value': _formatCurrency(row['A/C Paid'], decimals: 2), 'color': ktEmerald});
+    details.add({'label': 'A/C Paid / InBox', 'value': _formatCurrency(row['A/C Paid'], decimals: 2), 'color': acPaidVal < 0 ? const Color(0xFF991B1B) : ktEmerald});
 
     final closingEntry = row.entries.firstWhere(
       (e) => e.key.toLowerCase().contains('closing') || e.key.toLowerCase().contains('avl bal'),

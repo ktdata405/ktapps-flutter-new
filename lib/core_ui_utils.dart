@@ -457,6 +457,9 @@ class KtMilkReportCard extends StatelessWidget {
   final String? rightRateValue;
   final String? rightAmtLabel;
   final String? rightAmtValue;
+  final Color? leftQtyColor;
+  final Color? rightQtyColor;
+  final Color? indicatorColor;
   final bool centerQuantity;
   final VoidCallback? onTap;
 
@@ -479,6 +482,9 @@ class KtMilkReportCard extends StatelessWidget {
     this.rightRateValue,
     this.rightAmtLabel,
     this.rightAmtValue,
+    this.leftQtyColor,
+    this.rightQtyColor,
+    this.indicatorColor,
     this.centerQuantity = false,
     this.onTap,
   });
@@ -508,7 +514,7 @@ class KtMilkReportCard extends StatelessWidget {
             // Date Header Block
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: isDark ? ktStone200 : const Color(0xFFE2E8F0),
                 borderRadius: const BorderRadius.only(
@@ -521,15 +527,34 @@ class KtMilkReportCard extends StatelessWidget {
                   ),
                 ),
               ),
-              alignment: Alignment.center,
-              child: Text(
-                'Date: $dateTitle',
-                style: const TextStyle(
-                  color: ktSlate600,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 12,
-                  letterSpacing: 0.5,
-                ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Date: $dateTitle',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: ktSlate600,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  if (indicatorColor != null)
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: indicatorColor,
+                        shape: BoxShape.circle,
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 12),
+                ],
               ),
             ),
             // Sections Row with line separators
@@ -545,6 +570,7 @@ class KtMilkReportCard extends StatelessWidget {
                       titleColor: leftTitleColor,
                       qtyLabel: leftQtyLabel,
                       qtyValue: leftQtyValue,
+                      qtyColor: leftQtyColor,
                       rateLabel: leftRateLabel,
                       rateValue: leftRateValue,
                       amtLabel: leftAmtLabel,
@@ -566,6 +592,7 @@ class KtMilkReportCard extends StatelessWidget {
                             titleColor: rightTitleColor ?? ktCyan400,
                             qtyLabel: rightQtyLabel ?? '',
                             qtyValue: rightQtyValue ?? '',
+                            qtyColor: rightQtyColor,
                             rateLabel: rightRateLabel ?? '',
                             rateValue: rightRateValue ?? '',
                             amtLabel: rightAmtLabel ?? '',
@@ -600,6 +627,7 @@ class KtMilkReportCard extends StatelessWidget {
     required Color titleColor,
     required String qtyLabel,
     required String qtyValue,
+    Color? qtyColor,
     required String rateLabel,
     required String rateValue,
     required String amtLabel,
@@ -632,7 +660,7 @@ class KtMilkReportCard extends StatelessWidget {
             '$qtyLabel : $qtyValue',
             textAlign: centerQuantity ? TextAlign.center : TextAlign.start,
             style: TextStyle(
-              color: isDark ? Colors.white : Colors.black87,
+              color: qtyColor ?? (isDark ? Colors.white : Colors.black87),
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
