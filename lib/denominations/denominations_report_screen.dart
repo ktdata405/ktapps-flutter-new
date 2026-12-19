@@ -5,8 +5,9 @@ import '../core_constants.dart';
 import '../core_ui_utils.dart';
 import '../core_utils.dart';
 import 'denominations_service.dart';
+import 'modern_monthly_denom_report_ui.dart';
 
-class _DenomMonthlySummary {
+class DenomMonthlySummary {
   final String monthKey;
   final DateTime sortDate;
   double totalOffering = 0;
@@ -17,7 +18,7 @@ class _DenomMonthlySummary {
   int count = 0;
   final List<Map<String, dynamic>> records = [];
 
-  _DenomMonthlySummary(this.monthKey, this.sortDate);
+  DenomMonthlySummary(this.monthKey, this.sortDate);
 }
 
 class DenominationsReportScreen extends StatefulWidget {
@@ -90,14 +91,14 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
     ).format(n);
   }
 
-  List<_DenomMonthlySummary> get _monthlySummaries {
-    final map = <String, _DenomMonthlySummary>{};
+  List<DenomMonthlySummary> get _monthlySummaries {
+    final map = <String, DenomMonthlySummary>{};
     for (final row in _rows) {
       final date = ktParseDate(row['Date']);
       final monthKey = date != null ? DateFormat('MMMM yyyy').format(date) : 'Unknown Month';
       final sortDate = date != null ? DateTime(date.year, date.month, 1) : DateTime(2000, 1, 1);
       
-      final summary = map.putIfAbsent(monthKey, () => _DenomMonthlySummary(monthKey, sortDate));
+      final summary = map.putIfAbsent(monthKey, () => DenomMonthlySummary(monthKey, sortDate));
       summary.totalOffering += double.tryParse('${row['Total'] ?? 0}') ?? 0;
       summary.weekExpenses += double.tryParse('${row['Week Expenses'] ?? 0}') ?? 0;
       summary.adjustAmount += double.tryParse('${row['Adjust Amount'] ?? 0}') ?? 0;
@@ -385,120 +386,10 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
 
   Widget _buildMonthlyView() {
     final summaries = _monthlySummaries;
-    if (summaries.isEmpty) {
-      return const Center(child: Text('No monthly data', style: TextStyle(color: ktTextGray400)));
-    }
-    final cards = summaries.asMap().entries.map((e) => _monthlySummaryCard(e.value, e.key)).toList();
-    return _buildTwoItemGrid(cards);
-  }
-
-  Widget _monthlySummaryCard(_DenomMonthlySummary summary, int index) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isMobile = MediaQuery.of(context).size.width < 650;
-    final accentColor = [ktPrimary, ktEmerald, ktAmber, ktBlue, ktViolet, ktRose, ktCyan][index % 7];
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? ktCardBg : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accentColor.withValues(alpha: 0.3)),
-        boxShadow: [
-          BoxShadow(
-            color: accentColor.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _showMonthDetails(summary),
-        child: Padding(
-          padding: EdgeInsets.all(isMobile ? 12 : 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          width: isMobile ? 8 : 10,
-                          height: isMobile ? 20 : 24,
-                          decoration: BoxDecoration(
-                            color: accentColor,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            summary.monthKey,
-                            style: TextStyle(
-                              color: ktTextWhite,
-                              fontSize: isMobile ? 12 : 16,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.5,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 10, vertical: isMobile ? 3 : 4),
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: accentColor.withValues(alpha: 0.3)),
-                    ),
-                    child: Text(
-                      isMobile ? '${summary.count}' : '${summary.count} Entries',
-                      style: TextStyle(color: accentColor, fontSize: isMobile ? 9 : 11, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: isMobile ? 10 : 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(isMobile ? 'TOTAL' : 'TOTAL OFFERINGS', style: TextStyle(color: ktTextGray500, fontSize: isMobile ? 9 : 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      _formatCurrency(summary.totalOffering),
-                      style: TextStyle(
-                        color: ktEmerald,
-                        fontSize: isMobile ? 13 : 18,
-                        fontWeight: FontWeight.w900,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: isMobile ? 10 : 12),
-              const Divider(color: ktBorderWhite10),
-              SizedBox(height: isMobile ? 10 : 12),
-              Wrap(
-                spacing: isMobile ? 6 : 8,
-                runSpacing: isMobile ? 6 : 8,
-                children: [
-                  _summaryMetricChip('Week Exp', _formatCurrency(summary.weekExpenses), ktRose, isMobile),
-                  _summaryMetricChip('ATM', _formatCurrency(summary.atmWithdrawal), ktBlue, isMobile),
-                  _summaryMetricChip('Adjust', _formatCurrency(summary.adjustAmount), ktAmber, isMobile),
-                  _summaryMetricChip('A/C Paid / InBox', _formatCurrency(summary.acPaid), summary.acPaid < 0 ? const Color(0xFF991B1B) : ktEmerald, isMobile),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ModernMonthlyDenomReportUI(
+      summaries: summaries,
+      onMonthTap: _showMonthDetails,
+      formatCurrency: _formatCurrency,
     );
   }
 
@@ -747,7 +638,7 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
     );
   }
 
-  void _showMonthDetails(_DenomMonthlySummary summary) {
+  void _showMonthDetails(DenomMonthlySummary summary) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
