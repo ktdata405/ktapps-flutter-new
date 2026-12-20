@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import '../core_constants.dart';
+import '../../core_constants.dart';
 
 class DenominationsInstallScreen extends StatelessWidget {
   const DenominationsInstallScreen({super.key});

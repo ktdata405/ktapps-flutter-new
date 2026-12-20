@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../core_constants.dart';
+import '../../../core_constants.dart';
 
 class ProCounterDenomEntryUI extends StatelessWidget {
   final List<int> notes;
@@ -35,6 +35,7 @@ class ProCounterDenomEntryUI extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     final allDenoms = [...notes, ...coins];
 
     return Column(
@@ -65,15 +66,15 @@ class ProCounterDenomEntryUI extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isFocused
-                        ? ktPrimary
-                        : (active ? ktPrimary.withValues(alpha: 0.5) : ktBorderWhite10),
-                    width: isFocused ? 2 : 1.5,
+                        ? primary
+                        : (active ? primary.withValues(alpha: 0.6) : (isDark ? ktBorderWhite10 : Colors.grey.shade300)),
+                    width: isFocused ? 2 : 1.2,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 5,
-                      offset: const Offset(0, 2),
+                      color: isDark ? Colors.black.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
@@ -83,8 +84,8 @@ class ProCounterDenomEntryUI extends StatelessWidget {
                       children: [
                         Text(
                           '$v',
-                          style: const TextStyle(
-                            color: ktTextWhite,
+                          style: TextStyle(
+                            color: isDark ? ktTextWhite : Colors.black87,
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
                           ),
@@ -97,15 +98,15 @@ class ProCounterDenomEntryUI extends StatelessWidget {
                           child: Container(
                             height: 48,
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.04),
+                              color: isDark ? Colors.black.withValues(alpha: 0.4) : Colors.grey.shade100,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: ktBorderWhite10),
+                              border: Border.all(color: isDark ? ktBorderWhite10 : Colors.grey.shade300),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               '$qty',
-                              style: const TextStyle(
-                                color: ktTextWhite,
+                              style: TextStyle(
+                                color: isDark ? ktTextWhite : Colors.black87,
                                 fontSize: 16,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -115,7 +116,7 @@ class ProCounterDenomEntryUI extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const Divider(height: 1, color: ktBorderWhite10),
+                    Divider(height: 1, color: isDark ? ktBorderWhite10 : Colors.grey.shade200),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -124,7 +125,7 @@ class ProCounterDenomEntryUI extends StatelessWidget {
                         Text(
                           _fmtCurrency((qty * v).toDouble(), decimal: true),
                           style: TextStyle(
-                            color: active ? ktEmerald : ktTextGray400,
+                            color: active ? primary : ktTextGray400,
                             fontSize: 14,
                             fontWeight: FontWeight.w900,
                           ),

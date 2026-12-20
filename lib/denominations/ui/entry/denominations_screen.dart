@@ -4,16 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
-import '../core_constants.dart';
-import '../core_utils.dart';
-import '../core_ui_utils.dart';
-import 'denominations_service.dart';
-import 'denoms_keyboard.dart';
+import '../../../core_constants.dart';
+import '../../../core_utils.dart';
+import '../../../core_ui_utils.dart';
+import '../../service/denominations_service.dart';
+import '../../utils/denoms_keyboard.dart';
 import 'regular_denom_entry_ui.dart';
 import 'pro_counter_denom_entry_ui.dart';
-import 'modern_grid_denom_entry_ui.dart';
-import 'classic_list_denom_entry_ui.dart';
-import '../calculator/calculator_utils.dart';
+import '../../../calculator/calculator_utils.dart';
 
 class DenominationsScreen extends StatefulWidget {
   const DenominationsScreen({super.key});
@@ -43,7 +41,7 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
   bool _loading = false;
   bool _argsApplied = false;
   bool _showAvailable = false;
-  int _uiType = 0;
+  int _uiType = 0; // 0 = Pro Counter, 1 = Regular
   int _denomTab = 0; // 0 = Add, 1 = Details
   int? _focusedDenomIndex;
   DateTime _selectedDate = getIndiaTime();
@@ -94,7 +92,9 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
   Future<void> _loadUiType() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _uiType = prefs.getInt('denominations_ui_type') ?? 0;
+      final saved = prefs.getInt('denominations_ui_type') ?? 0;
+      // Map old types (1 or 2) to 0 or 1
+      _uiType = (saved == 1 || saved == 2) ? 0 : (saved == 3 ? 1 : saved);
     });
   }
 
@@ -264,8 +264,7 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
     final week = _toDouble(_weekCtrl.text);
     final adjust = _toDouble(_adjustCtrl.text);
     final atm = _toDouble(_atmCtrl.text);
-    
-    // acPaid = (Today's Offerings + Adjust - ATM) - Week Expenses
+
     final acPaid = (grand + adjust - atm) - week;
 
     setState(() {
@@ -712,6 +711,7 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
           ..._coins,
         ].where((v) => _toInt(_qtyCtrls[v]!.text) > 0).length;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
       backgroundColor: isDark ? ktBgDark : ktLightScaffoldBg,
@@ -843,18 +843,19 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
                 FloatingActionButton(
                   heroTag: 'restore',
                   onPressed: _restoreDraft,
-                  backgroundColor: ktPrimary,
+                  backgroundColor: primary,
                   tooltip: 'Restore Saved Draft',
                   child: const Icon(Icons.restore, color: Colors.white),
                 ),
               ],
             ),
-      bottomNavigationBar: _uiType == 2 ? _buildFooterSecondUI() : null,
+      bottomNavigationBar: _uiType == 1 ? _buildFooterSecondUI() : null,
     );
   }
 
   Widget _buildTopHeader(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
@@ -888,30 +889,22 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
             },
             itemBuilder: (context) => const [
               PopupMenuItem(value: 0, child: Text('Pro Counter', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
-              PopupMenuItem(value: 1, child: Text('Modern Grid', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
-              PopupMenuItem(value: 2, child: Text('Classic List', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
-              PopupMenuItem(value: 3, child: Text('Regular', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
+              PopupMenuItem(value: 1, child: Text('Regular', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
             ],
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                color: ktPrimary.withValues(alpha: 0.18),
+                color: primary.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: ktPrimary.withValues(alpha: 0.45)),
+                border: Border.all(color: primary.withValues(alpha: 0.45)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.dashboard_customize_outlined, size: 14, color: ktIndigo300),
+                  Icon(Icons.dashboard_customize_outlined, size: 14, color: primary),
                   const SizedBox(width: 5),
                   Text(
-                    _uiType == 0
-                        ? 'Pro'
-                        : _uiType == 1
-                            ? 'Grid'
-                            : _uiType == 2
-                                ? 'List'
-                                : 'Reg',
+                    _uiType == 0 ? 'Pro' : 'Reg',
                     style: TextStyle(
                       color: isDark ? Colors.white : Colors.black87,
                       fontWeight: FontWeight.w800,
@@ -944,6 +937,7 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
   }
 
   Widget _buildDenomEntryTabBar() {
+    final primary = Theme.of(context).colorScheme.primary;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       padding: const EdgeInsets.all(4),
@@ -961,9 +955,9 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: _denomTab == 0 ? ktPrimary.withValues(alpha: 0.25) : null,
+                  color: _denomTab == 0 ? primary.withValues(alpha: 0.25) : null,
                   borderRadius: BorderRadius.circular(12),
-                  border: _denomTab == 0 ? Border.all(color: ktPrimary.withValues(alpha: 0.5)) : null,
+                  border: _denomTab == 0 ? Border.all(color: primary.withValues(alpha: 0.5)) : null,
                 ),
                 child: Text(
                   'Add',
@@ -985,9 +979,9 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: _denomTab == 1 ? ktPrimary.withValues(alpha: 0.25) : null,
+                  color: _denomTab == 1 ? primary.withValues(alpha: 0.25) : null,
                   borderRadius: BorderRadius.circular(12),
-                  border: _denomTab == 1 ? Border.all(color: ktPrimary.withValues(alpha: 0.5)) : null,
+                  border: _denomTab == 1 ? Border.all(color: primary.withValues(alpha: 0.5)) : null,
                 ),
                 child: Text(
                   'Details',
@@ -1007,19 +1001,12 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
   }
 
   Widget _buildNotesCoinsPanel(int totalActive, {required int crossAxisCount}) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final baseAspect = crossAxisCount == 2 ? 1.34 : 1.5;
-    final adjustedAspect = (baseAspect - ((textScale - 1) * 0.22)).clamp(
-      1.12,
-      1.6,
-    );
-
     return Container(
-      padding: _uiType == 0 && _uiType != 3 ? EdgeInsets.zero : const EdgeInsets.fromLTRB(14, 14, 14, 16),
+      padding: _uiType == 0 ? EdgeInsets.zero : const EdgeInsets.fromLTRB(14, 14, 14, 16),
       decoration: BoxDecoration(
-        color: _uiType == 0 && _uiType != 3 ? Colors.transparent : ktCardBg,
+        color: _uiType == 0 ? Colors.transparent : ktCardBg,
         borderRadius: BorderRadius.circular(18),
-        border: _uiType == 0 && _uiType != 3 ? null : Border.all(color: ktPanelBorder),
+        border: _uiType == 0 ? null : Border.all(color: ktPanelBorder),
       ),
       child: Column(
         children: [
@@ -1038,44 +1025,17 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
               coins: _coins,
               qtyCtrls: _qtyCtrls,
               focusedIndex: _focusedDenomIndex,
-              onRowTap: (idx) => setState(() => _focusedDenomIndex = idx),
+              onRowTap: _focusDenom,
               grandTotal: _grandTotal,
               amountInWords: _numberToWords(_grandTotal.toInt()),
             )
-          else if (_uiType == 1)
-            ModernGridDenomEntryUI(
-              notes: _notes,
-              coins: _coins,
-              qtyCtrls: _qtyCtrls,
-              focusedIndex: _focusedDenomIndex,
-              onRowTap: (idx) => setState(() => _focusedDenomIndex = idx),
-              onUpdateQty: (val, nextQty) {
-                final clamped = nextQty.clamp(0, 999999);
-                _qtyCtrls[val]!.text = '$clamped';
-                _recalc();
-              },
-              grandTotal: _grandTotal,
-              amountInWords: _numberToWords(_grandTotal.toInt()),
-              crossAxisCount: crossAxisCount,
-              childAspectRatio: adjustedAspect,
-            )
-          else if (_uiType == 2)
-            ClassicListDenomEntryUI(
-              notes: _notes,
-              coins: _coins,
-              qtyCtrls: _qtyCtrls,
-              focusedIndex: _focusedDenomIndex,
-              onRowTap: (idx) => setState(() => _focusedDenomIndex = idx),
-              grandTotal: _grandTotal,
-              amountInWords: _numberToWords(_grandTotal.toInt()),
-            )
-          else if (_uiType == 3)
+          else
             RegularDenomEntryUI(
               notes: _notes,
               coins: _coins,
               qtyCtrls: _qtyCtrls,
               focusedIndex: _focusedDenomIndex,
-              onRowTap: (idx) => setState(() => _focusedDenomIndex = idx),
+              onRowTap: _focusDenom,
               grandTotal: _grandTotal,
               amountInWords: _numberToWords(_grandTotal.toInt()),
             ),
@@ -1123,10 +1083,10 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: ktPrimary.withValues(alpha: 0.2),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.edit_note_rounded, color: ktPrimary, size: 20),
+                child: Icon(Icons.edit_note_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
               ),
               const SizedBox(width: 12),
               const Text(
@@ -1439,6 +1399,7 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
   }
 
   Widget _buildActionButtons() {
+    final primary = Theme.of(context).colorScheme.primary;
     return Row(
       children: [
         Expanded(
@@ -1457,7 +1418,7 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
         Expanded(
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: ktPrimary,
+              backgroundColor: primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -1489,13 +1450,14 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
 
   Widget _buildProTotalsCard() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: isDark ? ktCardBg : Colors.white,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: ktPrimary.withValues(alpha: 0.5), width: 1.5),
+        border: Border.all(color: primary.withValues(alpha: 0.5), width: 1.5),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
@@ -1520,8 +1482,8 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
           Text(
             _fmtCurrency(_grandTotal, decimal: true),
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: ktTextWhite,
+            style: TextStyle(
+              color: isDark ? ktTextWhite : Colors.black87,
               fontSize: 40,
               fontWeight: FontWeight.w900,
             ),
@@ -1530,8 +1492,8 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
           Text(
             _numberToWords(_grandTotal.toInt()),
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                color: ktPrimary,
+            style: TextStyle(
+                color: primary,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 fontStyle: FontStyle.italic),
@@ -1545,23 +1507,34 @@ class _DenominationsScreenState extends State<DenominationsScreen> {
 
   Widget _buildTotalsCard() => _buildProTotalsCard();
 
+  void _focusDenom(int idx) {
+    setState(() => _focusedDenomIndex = idx);
+    _scrollToFocusedDenom();
+  }
+
+  void _scrollToFocusedDenom() {
+    if (_focusedDenomIndex == null || !_scrollCtrl.hasClients) return;
+    final targetOffset = (_focusedDenomIndex! * 110.0).clamp(0.0, _scrollCtrl.position.maxScrollExtent);
+    _scrollCtrl.animateTo(
+      targetOffset,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
+    );
+  }
+
   void _handleKeyboardUp() {
     if (_focusedDenomIndex == null) return;
-    setState(() {
-      if (_focusedDenomIndex! > 0) {
-        _focusedDenomIndex = _focusedDenomIndex! - 1;
-      }
-    });
+    if (_focusedDenomIndex! > 0) {
+      _focusDenom(_focusedDenomIndex! - 1);
+    }
   }
 
   void _handleKeyboardDown() {
     if (_focusedDenomIndex == null) return;
     final all = [..._notes, ..._coins];
-    setState(() {
-      if (_focusedDenomIndex! < all.length - 1) {
-        _focusedDenomIndex = _focusedDenomIndex! + 1;
-      }
-    });
+    if (_focusedDenomIndex! < all.length - 1) {
+      _focusDenom(_focusedDenomIndex! + 1);
+    }
   }
 
   void _handleKeyboardKeyPress(String digit) {

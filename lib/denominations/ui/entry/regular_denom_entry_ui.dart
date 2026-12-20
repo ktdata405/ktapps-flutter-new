@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../core_constants.dart';
 
 class RegularDenomEntryUI extends StatelessWidget {
   final List<int> notes;
@@ -33,6 +32,7 @@ class RegularDenomEntryUI extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     final allDenoms = [...notes, ...coins];
 
     Widget buildRow(int value, int idx) {
@@ -47,25 +47,25 @@ class RegularDenomEntryUI extends StatelessWidget {
         onTap: () => onRowTap(idx),
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: isFocused
-                ? ktPrimary.withValues(alpha: 0.15)
+                ? primary.withValues(alpha: 0.12)
                 : (isDark ? const Color(0xFF0E1627) : Colors.white),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isFocused
-                  ? ktPrimary
+                  ? primary
                   : (active
-                      ? ktPrimary.withValues(alpha: 0.5)
-                      : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.grey.withValues(alpha: 0.25))),
-              width: isFocused ? 2 : 1.5,
+                      ? primary.withValues(alpha: 0.6)
+                      : (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.grey.shade300)),
+              width: isFocused ? 2 : 1.2,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
+                color: isDark ? Colors.black.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.05),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
@@ -73,10 +73,10 @@ class RegularDenomEntryUI extends StatelessWidget {
             children: [
               Container(
                 width: 52,
-                height: 36,
+                height: 38,
                 decoration: BoxDecoration(
                   color: isCoin ? const Color(0xFFD97706) : const Color(0xFF10B981),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.center,
                 child: Text(
@@ -84,25 +84,31 @@ class RegularDenomEntryUI extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w900,
-                    fontSize: 13,
+                    fontSize: 14,
                   ),
                 ),
               ),
-              const Text(
-                '  ×',
-                style: TextStyle(fontSize: 15, color: Colors.grey, fontWeight: FontWeight.w600),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  '×',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: isDark ? Colors.white54 : Colors.black54,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-              const SizedBox(width: 12),
               Container(
                 width: 76,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.grey.withValues(alpha: 0.08),
+                  color: isDark ? const Color(0xFF1E293B) : Colors.grey.shade100,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isFocused
-                        ? ktPrimary
-                        : (isDark ? Colors.white.withValues(alpha: 0.2) : Colors.grey.withValues(alpha: 0.4)),
+                        ? primary
+                        : (isDark ? Colors.white.withValues(alpha: 0.2) : Colors.grey.shade300),
                     width: isFocused ? 2 : 1,
                   ),
                 ),
@@ -110,24 +116,26 @@ class RegularDenomEntryUI extends StatelessWidget {
                 child: Text(
                   '$qty',
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
                     color: isDark ? Colors.white : Colors.black87,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              const Text(
-                '=',
-                style: TextStyle(fontSize: 16, color: Colors.grey, fontWeight: FontWeight.w600),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  '=',
+                  style: TextStyle(fontSize: 16, color: Colors.grey, fontWeight: FontWeight.bold),
+                ),
               ),
               const Spacer(),
               Text(
                 'Rs. ${_fmt(rowTotal.toDouble())}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w900,
-                  color: Color(0xFF065F46),
+                  color: active ? primary : (isDark ? Colors.white70 : Colors.black54),
                 ),
               ),
             ],

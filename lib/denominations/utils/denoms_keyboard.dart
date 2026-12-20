@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../core_constants.dart';
+import '../../core_constants.dart';
 
 class DenomsKeyboard extends StatelessWidget {
   final String currentDenom;
@@ -28,6 +28,7 @@ class DenomsKeyboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     return Container(
       decoration: BoxDecoration(
         color: isDark ? ktCardBg : Colors.white,
@@ -44,44 +45,53 @@ class DenomsKeyboard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header Row
+          // Header Row: Top Arrow [Tight space] ₹200 [Tight space] Down Arrow
           Row(
             children: [
+              const SizedBox(width: 4),
               IconButton(
-                  onPressed: onUp,
-                  icon: const Icon(Icons.arrow_upward,
-                      color: ktTextWhite, size: 20)),
-              IconButton(
-                  onPressed: onDown,
-                  icon: const Icon(Icons.arrow_downward,
-                      color: ktTextWhite, size: 20)),
-              const SizedBox(width: 8),
+                onPressed: onUp,
+                icon: Icon(Icons.arrow_upward, color: isDark ? ktTextWhite : Colors.black87, size: 20),
+                tooltip: 'Previous field (Up)',
+              ),
+              const SizedBox(width: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 decoration: BoxDecoration(
-                  color: ktPrimary.withValues(alpha: 0.1),
+                  color: primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: primary.withValues(alpha: 0.3)),
                 ),
                 child: Text(
                   '₹$currentDenom',
-                  style: const TextStyle(
-                      color: ktPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14),
+                  style: TextStyle(
+                    color: primary,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
                 ),
+              ),
+              const SizedBox(width: 12),
+              IconButton(
+                onPressed: onDown,
+                icon: Icon(Icons.arrow_downward, color: isDark ? ktTextWhite : Colors.black87, size: 20),
+                tooltip: 'Next field (Down)',
               ),
               const Spacer(),
               Text(
                 'Count: $currentCount',
                 style: const TextStyle(
-                    color: ktTextGray400,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14),
+                  color: ktTextGray400,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               IconButton(
-                  onPressed: onDone,
-                  icon: const Icon(Icons.keyboard_hide, color: ktTextGray400)),
+                onPressed: onDone,
+                icon: const Icon(Icons.close, color: ktTextGray400),
+                tooltip: 'Close Keyboard',
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -110,20 +120,6 @@ class DenomsKeyboard extends StatelessWidget {
                   isDark: isDark,
                   onTap: onBackspace),
             ],
-          ),
-          const SizedBox(height: 16),
-          // Quick Increments
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildIncrementKey('+1', 1),
-                _buildIncrementKey('+5', 5),
-                _buildIncrementKey('+10', 10),
-                _buildIncrementKey('+50', 50),
-                _buildIncrementKey('+100', 100),
-              ],
-            ),
           ),
         ],
       ),
@@ -171,29 +167,6 @@ class DenomsKeyboard extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildIncrementKey(String label, int val) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: InkWell(
-        onTap: () => onIncrement(val),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          decoration: BoxDecoration(
-            color: ktEmerald.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: ktEmerald.withValues(alpha: 0.3)),
-          ),
-          child: Text(
-            label,
-            style: const TextStyle(
-                color: ktEmerald, fontWeight: FontWeight.bold),
           ),
         ),
       ),

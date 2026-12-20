@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../core_constants.dart';
-import '../core_ui_utils.dart';
-import '../core_utils.dart';
-import 'denominations_service.dart';
+import '../../../core_constants.dart';
+import '../../../core_ui_utils.dart';
+import '../../../core_utils.dart';
+import '../../service/denominations_service.dart';
+import 'modern_detailed_denom_report_ui.dart';
+import 'modern_list_denom_report_ui.dart';
 import 'modern_monthly_denom_report_ui.dart';
 
 class DenomMonthlySummary {
@@ -48,7 +50,7 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
     try {
       final payload = await _service.fetchReport();
       final dynamic listRaw = payload['reports'] ?? payload['data'];
-      
+
       List<Map<String, dynamic>> rows = [];
       if (listRaw is List) {
         for (var item in listRaw) {
@@ -97,7 +99,7 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
       final date = ktParseDate(row['Date']);
       final monthKey = date != null ? DateFormat('MMMM yyyy').format(date) : 'Unknown Month';
       final sortDate = date != null ? DateTime(date.year, date.month, 1) : DateTime(2000, 1, 1);
-      
+
       final summary = map.putIfAbsent(monthKey, () => DenomMonthlySummary(monthKey, sortDate));
       summary.totalOffering += double.tryParse('${row['Total'] ?? 0}') ?? 0;
       summary.weekExpenses += double.tryParse('${row['Week Expenses'] ?? 0}') ?? 0;
@@ -165,136 +167,12 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
     );
   }
 
-  Widget _buildMonthSeparator(String monthKey, bool isDark) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF312E81), const Color(0xFF4338CA), const Color(0xFF6366F1)]
-              : [const Color(0xFF1E40AF), const Color(0xFF2563EB), const Color(0xFF3B82F6)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.calendar_month_rounded, size: 18, color: Colors.white),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            monthKey.toUpperCase(),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text(
-              'MONTH',
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildListView() {
-    if (_rows.isEmpty) {
-      return const Center(child: Text('No records found', style: TextStyle(color: ktTextGray400)));
-    }
-    final summaries = _monthlySummaries;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: summaries.fold<int>(0, (sum, m) => sum + 1 + m.records.length),
-      itemBuilder: (context, index) {
-        int currentIndex = 0;
-        for (final summary in summaries) {
-          if (currentIndex == index) {
-            return Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 4),
-              child: _buildMonthSeparator(summary.monthKey, isDark),
-            );
-          }
-          currentIndex++;
-
-          for (final row in summary.records) {
-            if (currentIndex == index) {
-              final dateRaw = row['Date']?.toString() ?? '-';
-              final date = ktParseDate(dateRaw);
-              final dateLabel = date == null ? dateRaw : ktFormatDate(date);
-
-              final total = _formatCurrency(row['Total']);
-              final weekExp = _formatCurrency(row['Week Expenses']);
-              final atm = _formatCurrency(row['ATM Withdrawal']);
-              final adjust = _formatCurrency(row['Adjust Amount']);
-              final acPaidVal = double.tryParse('${row['A/C Paid'] ?? 0}') ?? 0;
-              final acPaidColor = acPaidVal < 0 ? const Color(0xFF991B1B) : ktEmerald;
-              final acPaid = _formatCurrency(row['A/C Paid']);
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: KtMilkReportCard(
-                  dateTitle: dateLabel,
-                  leftTitle: 'Offering',
-                  leftTitleColor: ktEmerald,
-                  leftQtyLabel: 'Total',
-                  leftQtyValue: total,
-                  leftRateLabel: 'Week Exp',
-                  leftRateValue: weekExp,
-                  leftAmtLabel: 'ATM',
-                  leftAmtValue: atm,
-                  rightTitle: 'Effective Amounts',
-                  rightTitleColor: ktAmber,
-                  rightQtyLabel: 'A/C Paid / InBox',
-                  rightQtyValue: acPaid,
-                  rightQtyColor: acPaidColor,
-                  indicatorColor: acPaidColor,
-                  rightRateLabel: 'Adjust',
-                  rightRateValue: adjust,
-                  rightAmtLabel: 'Total',
-                  rightAmtValue: total,
-                  onTap: () => _showDetails(row),
-                ),
-              );
-            }
-            currentIndex++;
-          }
-        }
-        return const SizedBox.shrink();
-      },
+    return ModernListDenomReportUI(
+      summaries: _monthlySummaries,
+      rows: _rows,
+      onRowTap: _showDetails,
+      formatCurrency: _formatCurrency,
     );
   }
 
@@ -393,24 +271,6 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
     );
   }
 
-  Widget _summaryMetricChip(String label, String value, Color color, bool isMobile) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 10, vertical: isMobile ? 4 : 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('$label: ', style: TextStyle(color: color.withValues(alpha: 0.8), fontSize: isMobile ? 9 : 10, fontWeight: FontWeight.w700)),
-          Text(value, style: TextStyle(color: ktTextWhite, fontSize: isMobile ? 10 : 11, fontWeight: FontWeight.w900, fontFamily: 'monospace')),
-        ],
-      ),
-    );
-  }
-
   Widget _buildBalanceCard() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isMobile = MediaQuery.of(context).size.width < 650;
@@ -484,157 +344,10 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
   }
 
   Widget _buildDetailedView() {
-    final summaries = _monthlySummaries;
-    if (summaries.isEmpty) {
-      return const Center(child: Text('No transactions found', style: TextStyle(color: ktTextGray400)));
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: summaries.map((summary) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 6,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: ktPrimary,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    summary.monthKey.toUpperCase(),
-                    style: const TextStyle(
-                      color: ktWhite,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: ktPrimary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '${summary.count}',
-                      style: const TextStyle(color: ktPrimary, fontSize: 10, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            _buildGridItems(summary.records),
-            const SizedBox(height: 20),
-          ],
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildGridItems(List<Map<String, dynamic>> items) {
-    final cards = items.asMap().entries.map((e) => _reportCard(e.value, e.key)).toList();
-    return _buildTwoItemGrid(cards);
-  }
-
-  Widget _buildTwoItemGrid(List<Widget> children) {
-    final List<Widget> rows = [];
-    for (int i = 0; i < children.length; i += 2) {
-      final child1 = children[i];
-      final child2 = (i + 1 < children.length) ? children[i + 1] : null;
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: child1),
-              const SizedBox(width: 14),
-              Expanded(
-                child: child2 ?? const SizedBox(),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return Column(children: rows);
-  }
-
-  Widget _reportCard(Map<String, dynamic> row, int index) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isMobile = MediaQuery.of(context).size.width < 650;
-    final dateRaw = row['Date']?.toString() ?? '-';
-    final date = ktParseDate(dateRaw);
-    final dateLabel = date == null ? dateRaw : ktFormatDate(date);
-    
-    final total = _formatCurrency(row['Total']);
-    
-    final colors = [
-      {'label': const Color(0xFF60A5FA), 'amount': const Color(0xFF34D399)}, // Blue & Emerald
-      {'label': const Color(0xFFFBBF24), 'amount': const Color(0xFFF472B6)}, // Amber & Pink
-      {'label': const Color(0xFFA78BFA), 'amount': const Color(0xFF818CF8)}, // Violet & Indigo
-      {'label': const Color(0xFFFB7185), 'amount': const Color(0xFF2DD4BF)}, // Rose & Teal
-    ];
-    final colorPair = colors[index % colors.length];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? ktCardBg : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: ktPanelBorder),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _showDetails(row),
-        child: Padding(
-          padding: EdgeInsets.all(isMobile ? 12 : 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                dateLabel,
-                style: TextStyle(
-                  color: colorPair['label'],
-                  fontSize: isMobile ? 11 : 12,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              SizedBox(height: isMobile ? 6 : 8),
-              Text(
-                total,
-                style: TextStyle(
-                  color: colorPair['amount'],
-                  fontSize: isMobile ? 14 : 16,
-                  fontWeight: FontWeight.w900,
-                  fontFamily: 'monospace',
-                ),
-              ),
-              SizedBox(height: isMobile ? 6 : 8),
-              Text(
-                isMobile ? 'TOTAL' : 'OFFERINGS',
-                style: TextStyle(
-                  color: const Color(0xFF7D8799),
-                  fontSize: isMobile ? 8 : 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: isMobile ? 0.5 : 1,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ModernDetailedDenomReportUI(
+      summaries: _monthlySummaries,
+      onRowTap: _showDetails,
+      formatCurrency: _formatCurrency,
     );
   }
 
@@ -820,6 +533,24 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
     );
   }
 
+  Widget _summaryMetricChip(String label, String value, Color color, bool isMobile) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 10, vertical: isMobile ? 4 : 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('$label: ', style: TextStyle(color: color.withValues(alpha: 0.8), fontSize: isMobile ? 9 : 10, fontWeight: FontWeight.w700)),
+          Text(value, style: TextStyle(color: ktTextWhite, fontSize: isMobile ? 10 : 11, fontWeight: FontWeight.w900, fontFamily: 'monospace')),
+        ],
+      ),
+    );
+  }
+
   void _showDetails(Map<String, dynamic> row) {
     final List<Map<String, dynamic>> details = [];
 
@@ -881,7 +612,7 @@ class _DenominationsReportScreenState extends State<DenominationsReportScreen> {
       (e) => e.key.toLowerCase().contains('closing') || e.key.toLowerCase().contains('avl bal'),
       orElse: () => const MapEntry('', ''),
     );
-    
+
     details.add({
       'label': 'TOTAL OFFERING',
       'value': _formatCurrency(row['Total']),
