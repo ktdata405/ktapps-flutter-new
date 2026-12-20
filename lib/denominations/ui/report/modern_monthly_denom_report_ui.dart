@@ -45,7 +45,7 @@ class _ModernMonthlyDenomReportUIState
     final totalMonthsCount = widget.summaries.length;
     final grandTotalSum =
         widget.summaries.fold<double>(0.0, (sum, m) => sum + m.totalOffering);
-
+    final grandTotalExpenses =  widget.summaries.fold<double>(0.0, (sum, m) => sum + m.weekExpenses);
     final isLightMode = _designSystemIndex == 2;
 
     return Column(
@@ -60,20 +60,9 @@ class _ModernMonthlyDenomReportUIState
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              _headerTitle(),
-              style: TextStyle(
-                color: isLightMode
-                    ? const Color(0xFF475569)
-                    : const Color(0xFF94A3B8),
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.2,
-              ),
-            ),
-            Text(
-              _headerSubtitle(totalMonthsCount, grandTotalSum),
+              _headerSubtitle(totalMonthsCount, grandTotalSum, grandTotalExpenses),
               style: const TextStyle(
-                color: Color(0xFF64748B),
+                color: Colors.amberAccent,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
@@ -93,40 +82,16 @@ class _ModernMonthlyDenomReportUIState
     );
   }
 
-  String _headerTitle() {
-    switch (_designSystemIndex) {
-      case 0:
-        return 'COPILOT CASHFLOW';
-      case 1:
-        return 'CRED NEO-VAULT';
-      case 2:
-        return 'STATEMENT RECEIPT';
-      default:
-        return '2026 BREAKDOWN';
-    }
-  }
 
-  String _headerSubtitle(int totalMonthsCount, double grandTotalSum) {
+  String _headerSubtitle(int totalMonthsCount, double grandTotalSum, double grandTotalExpenses) {
     switch (_designSystemIndex) {
-      case 0:
-        return '$totalMonthsCount months • Segmented Split';
-      case 1:
-        return 'High-Contrast Vault Grid';
-      case 2:
-        return 'Warm Light • Print Receipt';
       default:
-        return '$totalMonthsCount months • ${widget.formatCurrency(grandTotalSum)} total';
+        return '$totalMonthsCount (Months) -> Total Income -> ${widget.formatCurrency(grandTotalSum)} -> Total Expenses: ${widget.formatCurrency(grandTotalExpenses)}';
     }
   }
 
   Widget _buildDesignSystemSelector() {
     const systems = ['Copilot Split', 'CRED Neo-Card', 'Receipt / Ledger'];
-    const subtitles = [
-      'Charcoal • Segmented Bar',
-      'High-Contrast • 2×2 Vault',
-      'Light Mode • Dotted Receipt',
-    ];
-
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -144,29 +109,6 @@ class _ModernMonthlyDenomReportUIState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                '3 DESIGN SYSTEMS',
-                style: TextStyle(
-                  color: Color(0xFF94A3B8),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.1,
-                ),
-              ),
-              Text(
-                subtitles[_designSystemIndex],
-                style: const TextStyle(
-                  color: Color(0xFF60A5FA),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
