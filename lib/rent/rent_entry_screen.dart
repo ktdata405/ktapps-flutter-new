@@ -157,11 +157,7 @@ class _RentEntryScreenState extends State<RentEntryScreen> {
         context,
         widget.editRecord != null ? KtStrings.recordUpdated : KtStrings.recordSaved,
       );
-      if (widget.editRecord != null) {
-        Navigator.pop(context);
-      } else {
-        _clearForm();
-      }
+      Navigator.pop(context, true);
     }
   }
 
@@ -624,8 +620,10 @@ class _RentEntryScreenState extends State<RentEntryScreen> {
     );
   }
 
-  Widget _buildLoader() => Container(
-        color: Colors.black.withValues(alpha: 0.6),
-        child: const Center(child: CircularProgressIndicator(color: ktPrimary)),
+  Widget _buildLoader() => Positioned.fill(
+        child: Container(
+          color: Colors.black.withValues(alpha: 0.6),
+          child: const Center(child: CircularProgressIndicator(color: ktPrimary)),
+        ),
       );
 }

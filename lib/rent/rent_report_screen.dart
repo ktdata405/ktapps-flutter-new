@@ -6,6 +6,10 @@ import 'package:ktppsflutter/core_constants.dart';
 import 'rent_models.dart';
 import 'rent_service.dart';
 import 'rent_entry_screen.dart';
+import 'rent_monthly_summary.dart';
+import 'modern_monthly_rent_report_ui.dart';
+import 'modern_list_rent_report_ui.dart';
+import 'modern_detailed_rent_report_ui.dart';
 
 class RentReportScreen extends StatefulWidget {
   const RentReportScreen({super.key});
@@ -20,8 +24,7 @@ class _RentReportScreenState extends State<RentReportScreen> {
   List<RentRecord> _filteredRecords = [];
   bool _loading = false;
   String _sideFilter = 'All';
-  int? _expandedIndex;
-  int _reportTab = 0; // 0 = List View, 1 = Detailed View
+  int _reportTab = 0; // 0 = Monthly View, 1 = Detailed View, 2 = As List
 
   @override
   void initState() {
@@ -32,6 +35,7 @@ class _RentReportScreenState extends State<RentReportScreen> {
   Future<void> _fetchData() async {
     setState(() => _loading = true);
     final records = await _service.fetchRecords();
+    if (!mounted) return;
     setState(() {
       _allRecords = records;
       _applyFilter();
@@ -40,14 +44,12 @@ class _RentReportScreenState extends State<RentReportScreen> {
   }
 
   void _applyFilter() {
-    setState(() {
-      if (_sideFilter == 'All') {
-        _filteredRecords = List.from(_allRecords);
-      } else {
-        _filteredRecords = _allRecords.where((r) => r.side == _sideFilter).toList();
-      }
-      _filteredRecords.sort((a, b) => _parseDate(b.date).compareTo(_parseDate(a.date)));
-    });
+    if (_sideFilter == 'All') {
+      _filteredRecords = List.from(_allRecords);
+    } else {
+      _filteredRecords = _allRecords.where((r) => r.side == _sideFilter).toList();
+    }
+    _filteredRecords.sort((a, b) => _parseDate(b.date).compareTo(_parseDate(a.date)));
   }
 
   DateTime _parseDate(String dateStr) {
@@ -65,32 +67,79 @@ class _RentReportScreenState extends State<RentReportScreen> {
   double get _totalCollected => _filteredRecords.fold(0, (sum, item) => sum + item.totalPaid);
   double get _pendingAmount => _filteredRecords.fold(0, (sum, item) => sum + item.balanceAmount);
 
+  List<RentMonthlySummary> get _monthlySummaries {
+    final map = <String, RentMonthlySummary>{};
+    for (final record in _filteredRecords) {
+      final date = _parseDate(record.date);
+      final monthKey = DateFormat('MMMM yyyy').format(date);
+      final sortDate = DateTime(date.year, date.month, 1);
+
+      final summary = map.putIfAbsent(monthKey, () => RentMonthlySummary(monthKey, sortDate));
+      summary.rentAmount += record.rentAmount;
+      summary.paidAmount += record.paidAmount;
+      summary.balanceAmount += record.balanceAmount;
+      summary.powerBill += record.powerBill;
+      summary.waterBill += record.waterBill;
+      summary.adjustAmount += record.adjustAmount;
+      summary.totalPaid += record.totalPaid;
+      summary.count++;
+      summary.records.add(record);
+    }
+    final list = map.values.toList();
+    list.sort((a, b) => b.sortDate.compareTo(a.sortDate));
+    return list;
+  }
+
+  String _formatCurrency(Object? amount, {int decimals = 0}) {
+    final n = double.tryParse('${amount ?? 0}') ?? 0;
+    return NumberFormat.currency(
+      locale: 'en_IN',
+      symbol: '₹',
+      decimalDigits: decimals,
+    ).format(n);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       backgroundColor: isDark ? ktBgDark : ktLightScaffoldBg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildStats(),
-            const SizedBox(height: 4),
-            _buildReportTabBar(context),
-            const SizedBox(height: 8),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _fetchData,
-                color: ktPrimary,
-                child: _loading && _allRecords.isEmpty
-                    ? const Center(child: CircularProgressIndicator(color: ktPrimary))
-                    : _filteredRecords.isEmpty
-                        ? _buildEmptyState()
-                        : (_reportTab == 0 ? _buildListView() : _buildDetailedGridView()),
-              ),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(),
+                _buildStats(),
+                const SizedBox(height: 4),
+                _buildReportTabBar(context),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _fetchData,
+                    color: ktPrimary,
+                    child: _loading && _allRecords.isEmpty
+                        ? const Center(child: CircularProgressIndicator(color: ktPrimary))
+                        : _filteredRecords.isEmpty
+                            ? _buildEmptyState()
+                            : ListView(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                children: [
+                                  if (_reportTab == 0)
+                                    _buildMonthlyView()
+                                  else if (_reportTab == 1)
+                                    _buildDetailedView()
+                                  else
+                                    _buildListView(),
+                                ],
+                              ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          if (_loading) _buildLoader(),
+        ],
       ),
     );
   }
@@ -112,13 +161,27 @@ class _RentReportScreenState extends State<RentReportScreen> {
               child: GestureDetector(
                 onTap: () => setState(() => _reportTab = 0),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: _reportTab == 0 ? ktPrimary : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text('List View', style: TextStyle(color: _reportTab == 0 ? Colors.white : (isDark ? Colors.white70 : Colors.black87), fontWeight: FontWeight.bold, fontSize: 13)),
+                  child: Text('Monthly', style: TextStyle(color: _reportTab == 0 || isDark ? Colors.white : Colors.black87, fontWeight: FontWeight.bold, fontSize: 13)),
+                ),
+              ),
+            ),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _reportTab = 2),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _reportTab == 2 ? ktPrimary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text('As List', style: TextStyle(color: _reportTab == 2 || isDark ? Colors.white : Colors.black87, fontWeight: FontWeight.bold, fontSize: 13)),
                 ),
               ),
             ),
@@ -126,13 +189,13 @@ class _RentReportScreenState extends State<RentReportScreen> {
               child: GestureDetector(
                 onTap: () => setState(() => _reportTab = 1),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: _reportTab == 1 ? ktPrimary : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text('Detailed View', style: TextStyle(color: _reportTab == 1 ? Colors.white : (isDark ? Colors.white70 : Colors.black87), fontWeight: FontWeight.bold, fontSize: 13)),
+                  child: Text('Detailed', style: TextStyle(color: _reportTab == 1 || isDark ? Colors.white : Colors.black87, fontWeight: FontWeight.bold, fontSize: 13)),
                 ),
               ),
             ),
@@ -142,51 +205,52 @@ class _RentReportScreenState extends State<RentReportScreen> {
     );
   }
 
-  Widget _buildListView() {
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: _filteredRecords.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final record = _filteredRecords[index];
-        final dateLabel = ktFormatDate(_parseDate(record.date));
-        final sideColor = record.side == 'Kalyan' ? ktPrimary : ktSecondary;
-
-        return KtMilkReportCard(
-          dateTitle: '$dateLabel (${record.side})',
-          leftTitle: 'Rent & Paid',
-          leftTitleColor: sideColor,
-          leftQtyLabel: 'Rent',
-          leftQtyValue: '₹${record.rentAmount.toStringAsFixed(0)}',
-          leftRateLabel: 'Paid',
-          leftRateValue: '₹${record.paidAmount.toStringAsFixed(0)}',
-          leftAmtLabel: 'Total',
-          leftAmtValue: '₹${record.totalPaid.toStringAsFixed(0)}',
-          rightTitle: 'Bills & Adjust',
-          rightTitleColor: ktAmber,
-          rightQtyLabel: 'Power',
-          rightQtyValue: '₹${record.powerBill.toStringAsFixed(0)}',
-          rightRateLabel: 'Water',
-          rightRateValue: '₹${record.waterBill.toStringAsFixed(0)}',
-          rightAmtLabel: 'Bal/Adj',
-          rightAmtValue: '₹${record.balanceAmount.toStringAsFixed(0)}',
-          onTap: () => _showRecordDetails(record),
-        );
-      },
+  Widget _buildMonthlyView() {
+    return ModernMonthlyRentReportUI(
+      summaries: _monthlySummaries,
+      onMonthTap: _showMonthDetails,
+      formatCurrency: _formatCurrency,
     );
   }
 
-  Widget _buildDetailedGridView() {
-    return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        mainAxisExtent: 85,
-      ),
-      itemCount: _filteredRecords.length,
-      itemBuilder: (context, index) => _buildRecordCard(index),
+  Widget _buildListView() {
+    return ModernListRentReportUI(
+      summaries: _monthlySummaries,
+      records: _filteredRecords,
+      onRowTap: _showRecordDetails,
+      formatCurrency: _formatCurrency,
+    );
+  }
+
+  Widget _buildDetailedView() {
+    return ModernDetailedRentReportUI(
+      summaries: _monthlySummaries,
+      onRowTap: _showRecordDetails,
+      formatCurrency: _formatCurrency,
+    );
+  }
+
+  void _showMonthDetails(RentMonthlySummary summary) {
+    final sideColor = ktPrimary;
+    final fmt = NumberFormat('#,##,###');
+
+    ktShowDetailsSheet(
+      context: context,
+      title: '${summary.monthKey} Rent Summary',
+      icon: Icons.calendar_month_rounded,
+      themeColor: sideColor,
+      details: [
+        {'label': 'Month', 'value': summary.monthKey},
+        {'label': 'Total Entries', 'value': '${summary.count}'},
+        {'label': 'Rent Amount', 'value': '₹${fmt.format(summary.rentAmount)}'},
+        {'label': 'Rent Paid', 'value': '₹${fmt.format(summary.paidAmount)}', 'color': ktEmerald},
+        {'label': 'Power Bill', 'value': '₹${fmt.format(summary.powerBill)}', 'color': ktAmber},
+        {'label': 'Water Bill', 'value': '₹${fmt.format(summary.waterBill)}', 'color': ktBlue},
+        {'label': 'Adjustment', 'value': '₹${fmt.format(summary.adjustAmount)}', 'color': ktViolet},
+        {'label': 'Balance Deduct', 'value': '₹${fmt.format(summary.balanceAmount)}', 'color': ktRose},
+        {'label': 'Total Paid', 'value': '₹${fmt.format(summary.totalPaid)}', 'color': ktTeal500, 'isHighlight': true},
+      ],
+      actions: [],
     );
   }
 
@@ -240,20 +304,8 @@ class _RentReportScreenState extends State<RentReportScreen> {
                 .toList(),
             color: isDark ? ktCardBg : Colors.white,
           ),
-         /* ktHeaderIcon(
-            onPressed: () => Navigator.pushNamed(context, '/rent').then((_) => _fetchData()),
-            icon: const Icon(Icons.add_box_outlined, color: ktWhite, size: 22),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            constraints: const BoxConstraints(),
-          ),*/
           const SizedBox(width: 8),
-          ktHeaderIcon(Icons.add, () => Navigator.pushNamed(context, '/rent')),
-          /*IconButton(
-            onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
-            icon: const Icon(Icons.home_outlined, color: ktWhite, size: 22),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            constraints: const BoxConstraints(),
-          ),*/
+          ktHeaderIcon(Icons.add, () => Navigator.pushNamed(context, '/rent').then((_) => _fetchData())),
           const SizedBox(width: 8),
           ktHeaderIcon(Icons.home_rounded, () => Navigator.popUntil(context, (route) => route.isFirst)),
         ],
@@ -297,64 +349,6 @@ class _RentReportScreenState extends State<RentReportScreen> {
             style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w900),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildRecordCard(int index) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final record = _filteredRecords[index];
-    final sideColor = record.side == 'Kalyan' ? ktPrimary : ktSecondary;
-
-    return GestureDetector(
-      onTap: () => _showRecordDetails(record),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: isDark ? ktCardBg : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: ktBorderWhite10),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: sideColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                record.side.substring(0, 1).toUpperCase(),
-                style: TextStyle(color: sideColor, fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    ktFormatDate(ktParseDate(record.date) ?? getIndiaTime()),
-                    style: TextStyle(color: isDark ? ktWhite : Colors.black87, fontWeight: FontWeight.bold, fontSize: 9),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '₹${NumberFormat('#,###').format(record.totalPaid)}',
-                    style: const TextStyle(color: ktGreen500, fontWeight: FontWeight.w900, fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.keyboard_arrow_right, color: ktTextGray500, size: 14),
-          ],
-        ),
       ),
     );
   }
@@ -434,4 +428,11 @@ class _RentReportScreenState extends State<RentReportScreen> {
       ),
     );
   }
+
+  Widget _buildLoader() => Positioned.fill(
+        child: Container(
+          color: Colors.black.withValues(alpha: 0.6),
+          child: const Center(child: CircularProgressIndicator(color: ktPrimary)),
+        ),
+      );
 }
