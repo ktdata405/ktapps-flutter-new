@@ -1751,6 +1751,7 @@ class _LoanPaymentSheetState extends State<_LoanPaymentSheet> {
   late DateTime _fromDate;
   DateTime _toDate = getIndiaTime();
   bool _bulkPay = false;
+  bool _isPreEmi = false;
   String _mode = KtStrings.loanPaymentModes.first;
   bool _saving = false;
 
@@ -2167,6 +2168,21 @@ class _LoanPaymentSheetState extends State<_LoanPaymentSheet> {
                   ),
                   const SizedBox(height: 12),
                   _buildPaymentModeTabs(isDark),
+                  const SizedBox(height: 12),
+                  CheckboxListTile(
+                    title: Text(
+                      'Record as Pre-EMI / Amount paid before cycle starts',
+                      style: TextStyle(
+                        color: isDark ? Colors.white : Colors.black87,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    value: _isPreEmi,
+                    onChanged: (val) => setState(() => _isPreEmi = val ?? false),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     '${KtStrings.principalOutstandingLabel}: ${_currency(widget.record.outstanding)}',

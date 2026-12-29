@@ -388,6 +388,7 @@ class CcEmiReportScreenState extends State<CcEmiReportScreen>
     DateTime fromDate = getIndiaTime();
     DateTime toDate = getIndiaTime();
     bool bulkPay = false;
+    bool isPreEmi = false;
     bool saving = false;
 
     showModalBottomSheet(
@@ -656,6 +657,21 @@ class CcEmiReportScreenState extends State<CcEmiReportScreen>
                           ),
                         ),
                         const SizedBox(height: 12),
+                        CheckboxListTile(
+                          title: Text(
+                            'Record as Pre-EMI (Before EMI cycle starts)',
+                            style: TextStyle(
+                              color: isDark ? Colors.white : Colors.black87,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          value: isPreEmi,
+                          onChanged: (val) => setModalState(() => isPreEmi = val ?? false),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                        ),
+                        const SizedBox(height: 12),
 
                         // Payment Mode
                         Text(
@@ -815,20 +831,22 @@ class CcEmiReportScreenState extends State<CcEmiReportScreen>
                                             ).day,
                                           ),
                                         );
-                                        batch.add(
-                                          EmiPaymentRecord(
-                                            id:
-                                                '${DateTime.now().millisecondsSinceEpoch}-$i',
-                                            emiRecordId: record.id!,
-                                            cardName: record.cardName,
-                                            merchantName: record.merchantName,
-                                            emiNumber: nextEmiNum + i,
-                                            paymentDate: ktFormatDate(date),
-                                            amountPaid: amtPaid,
-                                            paymentMode: paymentMode,
-                                            remarks: remarksCtrl.text.trim(),
-                                          ),
-                                        );
+                                      final emiNum = isPreEmi ? 0 : (nextEmiNum + i);
+                                      final finalRemarks = isPreEmi ? '[Pre-EMI] ${remarksCtrl.text.trim()}'.trim() : remarksCtrl.text.trim();
+                                      batch.add(
+                                        EmiPaymentRecord(
+                                          id:
+                                              '${DateTime.now().millisecondsSinceEpoch}-$i',
+                                          emiRecordId: record.id!,
+                                          cardName: record.cardName,
+                                          merchantName: record.merchantName,
+                                          emiNumber: emiNum,
+                                          paymentDate: ktFormatDate(date),
+                                          amountPaid: amtPaid,
+                                          paymentMode: paymentMode,
+                                          remarks: finalRemarks,
+                                        ),
+                                      );
                                       }
                                       final saved =
                                           bulkPay
@@ -1189,7 +1207,7 @@ class CcEmiReportScreenState extends State<CcEmiReportScreen>
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              'EMI #${payment.emiNumber}',
+                                              payment.emiNumber == 0 ? 'Pre-EMI' : 'EMI #${payment.emiNumber}',
                                               style: TextStyle(
                                                 color:
                                                     isDark

@@ -6,7 +6,7 @@ import 'cc_models.dart';
 class CcEmiService {
   // Paste your deployed Google Apps Script Web App URL here:
   static const String endpoint =
-      'https://script.google.com/macros/s/AKfycbwEhNUR725w42bTu6SjFSLF1IviW7-pCz--uiPucSwJ3CAlgrNAwlT_OmBvo7YKw8i7/exec';
+      'https://script.google.com/macros/s/AKfycbxNiZCqo-btz9ET8N7fwmiSHI6HYpZXzK5crviuG0t07M8IvutKwqncui0U8DzQDqVS/exec';
   CcEmiService({http.Client? client, this.endpointUrl = endpoint})
     : _client = client ?? http.Client();
 

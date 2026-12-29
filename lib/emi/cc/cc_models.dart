@@ -65,7 +65,6 @@ class CreditCardEmiRecord {
   final double processingFee;
   final double totalInterest;
   final double totalPayable;
-  final int emisPaid;
   final int dueDay; // Day of month e.g. 5, 10, 15
   final String firstEmiDate;
   final String status; // 'Active', 'Completed', 'Closed'
@@ -75,6 +74,14 @@ class CreditCardEmiRecord {
   final List<EmiPaymentRecord> repayments;
   final String partyName;
   final double partyPaid;
+  final int _emisPaid;
+
+  int get emisPaid {
+    if (repayments.isNotEmpty) {
+      return repayments.where((r) => r.emiNumber > 0).length;
+    }
+    return _emisPaid;
+  }
 
   CreditCardEmiRecord({
     this.id,
@@ -89,7 +96,7 @@ class CreditCardEmiRecord {
     this.processingFee = 0.0,
     required this.totalInterest,
     double? totalPayable,
-    this.emisPaid = 0,
+    int emisPaid = 0,
     this.dueDay = 5,
     this.firstEmiDate = '',
     this.status = 'Active',
@@ -98,7 +105,8 @@ class CreditCardEmiRecord {
     this.repayments = const [],
     this.partyName = '',
     this.partyPaid = 0,
-  }) : totalPayable =
+  }) : _emisPaid = emisPaid,
+       totalPayable =
            totalPayable ??
            (totalAmount +
                totalInterest +

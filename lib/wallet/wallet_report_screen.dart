@@ -474,7 +474,7 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
     }
 
     final detailText = entry.type == 'id_card'
-        ? (entry.idNumber ?? '')
+        ? formatIdNumber(entry.idNumber)
         : entry.type == 'card'
             ? (entry.cardNumber ?? '')
             : ('Cust ID: ${entry.credUsername ?? ''}');
@@ -484,7 +484,7 @@ class _WalletReportScreenState extends State<WalletReportScreen> {
         : '';
 
     final copyVal = entry.type == 'id_card'
-        ? (entry.idNumber ?? '')
+        ? cleanIdNumber(entry.idNumber)
         : entry.type == 'card'
             ? (entry.cardNumber ?? '')
             : (entry.credLoginPassword ?? '');

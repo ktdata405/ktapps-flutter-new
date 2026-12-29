@@ -35,7 +35,8 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
 
   Future<void> _copyToClipboard(BuildContext context, String val, String label) async {
     if (val.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: val));
+    final finalVal = label.toLowerCase().contains('id') ? cleanIdNumber(val) : val;
+    await Clipboard.setData(ClipboardData(text: finalVal));
     if (!context.mounted) return;
     ktShowCustomToast(context, '$label copied to clipboard');
   }
@@ -46,7 +47,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
     sb.writeln('Owner: ${_entry.owner}');
     sb.writeln('Type: ${_entry.type}');
     if (_entry.idNumber != null && _entry.idNumber!.isNotEmpty) {
-      sb.writeln('ID Number: ${_entry.idNumber}');
+      sb.writeln('ID Number: ${cleanIdNumber(_entry.idNumber)}');
       sb.writeln('Name on ID: ${_entry.idName}');
       if (_entry.validFrom != null) sb.writeln('Valid From: ${_formatAppDate(_entry.validFrom)}');
       if (_entry.validTo != null) sb.writeln('Valid To: ${_formatAppDate(_entry.validTo)}');
@@ -499,7 +500,9 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                         ),
                       const SizedBox(height: 12),
                       Text(
-                        _entry.idNumber ?? '•••• •••• ••••',
+                        (_entry.idNumber != null && _entry.idNumber!.isNotEmpty)
+                            ? formatIdNumber(_entry.idNumber)
+                            : '•••• •••• ••••',
                         style: const TextStyle(
                           color: Color(0xFF0F172A),
                           fontSize: 18,
@@ -630,7 +633,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
     final List<Map<String, String>> fields = [];
 
     if (_entry.type == 'id_card') {
-      fields.add({'label': 'ID Number', 'value': _entry.idNumber ?? ''});
+      fields.add({'label': 'ID Number', 'value': formatIdNumber(_entry.idNumber)});
       fields.add({'label': 'Full Name', 'value': (_entry.idName != null && _entry.idName!.isNotEmpty) ? _entry.idName! : _entry.owner});
       if (_entry.validFrom != null && _entry.validFrom!.isNotEmpty) {
         fields.add({'label': 'Valid From', 'value': _formatAppDate(_entry.validFrom)});

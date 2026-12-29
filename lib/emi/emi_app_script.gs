@@ -727,7 +727,7 @@ function ccEmiPay_(recordsSheet, paymentsSheet, records, payments, params) {
     id: loanEmiText_(params.id, 'id', true), emiRecordId: record.id,
     cardName: record.cardName || '',
     merchantName: record.merchantName || '',
-    emiNumber: ccEmiInteger_(params.emiNumber, 'emiNumber', 1, Number(record.tenureMonths)),
+    emiNumber: ccEmiInteger_(params.emiNumber, 'emiNumber', 0, Number(record.tenureMonths)),
     paymentDate: loanEmiDate_(params.paymentDate, 'paymentDate').text,
     amountPaid: loanEmiMoney_(params.amountPaid, 'amountPaid', true),
     paymentMode: loanEmiText_(params.paymentMode, 'paymentMode', true),
@@ -741,15 +741,23 @@ function ccEmiPay_(recordsSheet, paymentsSheet, records, payments, params) {
     }
   } else {
     if (record.status !== 'Active') throw new Error('CC EMI is not active');
-    if (payment.emiNumber !== Number(record.emisPaid) + 1 ||
-        payments.some(item => item.emiRecordId === record.id &&
-          Number(item.emiNumber) === payment.emiNumber)) {
-      throw new Error('CC EMI installment already paid or out of sequence');
+    if (payment.emiNumber === 0) {
+      if (payments.some(item => item.emiRecordId === record.id && Number(item.emiNumber) === 0)) {
+        throw new Error('Pre-EMI payment already recorded');
+      }
+    } else {
+      if (payment.emiNumber !== Number(record.emisPaid) + 1 ||
+          payments.some(item => item.emiRecordId === record.id &&
+            Number(item.emiNumber) === payment.emiNumber)) {
+        throw new Error('CC EMI installment already paid or out of sequence');
+      }
     }
     ccEmiWrite_(paymentsSheet, paymentsSheet.getLastRow() + 1, EMI_CC_CONFIG.payments, payment);
   }
-  record.emisPaid = Math.max(Number(record.emisPaid), payment.emiNumber);
-  if (record.emisPaid >= Number(record.tenureMonths)) record.status = 'Completed';
+  if (payment.emiNumber > 0) {
+    record.emisPaid = Math.max(Number(record.emisPaid), payment.emiNumber);
+    if (record.emisPaid >= Number(record.tenureMonths)) record.status = 'Completed';
+  }
   ccEmiWrite_(recordsSheet, records.indexOf(record) + 2, EMI_CC_CONFIG.records, record);
   return { id: payment.id };
 }
@@ -772,7 +780,7 @@ function ccEmiPayBatch_(recordsSheet, paymentsSheet, records, payments, params) 
       emiRecordId: record.id,
       cardName: record.cardName || '',
       merchantName: record.merchantName || '',
-      emiNumber: ccEmiInteger_(item.emiNumber, 'emiNumber', 1, Number(record.tenureMonths)),
+      emiNumber: ccEmiInteger_(item.emiNumber, 'emiNumber', 0, Number(record.tenureMonths)),
       paymentDate: loanEmiDate_(item.paymentDate, 'paymentDate').text,
       amountPaid: loanEmiMoney_(item.amountPaid, 'amountPaid', true),
       paymentMode: loanEmiText_(item.paymentMode, 'paymentMode', true),
