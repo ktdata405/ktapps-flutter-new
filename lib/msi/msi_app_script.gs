@@ -9,15 +9,18 @@
 
 function doGet(e) {
   try {
-    const action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'getReport';
+    const p = (e && e.parameter) || {};
+    const action = p.action || (p.month ? 'add' : 'getReport');
     if (action === 'getReport') {
       return json(getReport_());
     } else if (action === 'getData') {
-      return json(getData_(e.parameter));
+      return json(getData_(p));
     } else if (action === 'getXirr') {
       return json(getXirr_());
+    } else if (action === 'add' || action === 'update' || p.month) {
+      return json(upsertMsiRecord_(p));
     }
-    return json({ success: false, message: 'Unknown action' });
+    return json({ success: false, message: 'Unknown action: ' + action });
   } catch (err) {
     return json({ success: false, error: err.toString() });
   }
@@ -278,6 +281,34 @@ function upsertMsiRecord_(p) {
   const existingId = (targetRowIndex !== -1 && idColIdx !== -1) ? rows[targetRowIndex - 1][idColIdx] : '';
   const id = existingId ? String(existingId) : String(new Date().getTime());
 
+  const headerMapping = {
+    'quantum liquid debt fund max -10%': 'coin_quantum_liquid',
+    'navi nifty 50 index funds': 'coin_navi_nifty',
+    'invesco india small cap fund': 'coin_invesco_small',
+    'axis nifty 100 index fund': 'coin_axis_nifty',
+    'aditya birla sun life nifty 50 index': 'coin_birla_nifty',
+    'dsp nifty 50 index fund': 'coin_dsp_nifty',
+    'edelweiss bharat bond fof - apr 2031': 'coin_edelweiss_bond',
+    'canara robeco small cap fund direct': 'coin_canara_small',
+    'quant small cap fund direct plan[lum-sum]': 'coin_quant_small',
+    'aditya birla sun life psu equity direct[lum-sum]': 'coin_birla_psu',
+    'power grid corp(stock)': 'coin_power_grid',
+    'nps tier - 1': 'nps_tier1',
+    'nps tier - 2': 'nps_tier2',
+    'sukanya samriddhi account (ssa)': 'ssa_account',
+    'ppf': 'ppf_account',
+    'nsc': 'nsc_account',
+    'national savings certificate (nsc)': 'nsc_account',
+    'dsp midcap': 'nj_dsp_midcap',
+    'axis midcap': 'nj_axis_midcap',
+    'invesco midcap': 'nj_invesco_midcap',
+    'kotak emerging': 'nj_kotak_emerging',
+    'nippon growth': 'nj_nippon_growth',
+    'jioblackrock flexi cap fund': 'ind_jio_flexi',
+    'bandhan small cap fund': 'ind_bandhan_small',
+    'ntpc green stock': 'ind_ntpc_green'
+  };
+
   const rowValues = headers.map(function(h) {
     const lowH = h.toLowerCase();
     if (lowH === 'id') return id;
@@ -286,12 +317,24 @@ function upsertMsiRecord_(p) {
     if (lowH === 'user_select' || lowH === 'user') return p.user_select || p.user || '';
     if (lowH === 'timestamp') return timestamp;
 
-    let val = p[h] !== undefined ? p[h] : p[lowH];
-    if (lowH === 'nsc_account' && val === undefined) val = p['nsc'];
-    if (lowH === 'ppf_account' && val === undefined) val = p['ppf'];
-    if (lowH === 'ssa_account' && val === undefined) val = p['ssa'];
+    const mappedKey = headerMapping[lowH] || lowH;
+    let val = p[h];
+    if (val === undefined) val = p[lowH];
+    if (val === undefined) val = p[mappedKey];
+    if (val === undefined) {
+      for (var k in p) {
+        if (k.toLowerCase() === lowH || k.toLowerCase() === mappedKey) {
+          val = p[k];
+          break;
+        }
+      }
+    }
 
-    return val !== undefined && val !== '' ? Number(val) || val : 0;
+    if (lowH === 'nsc_account' && (val === undefined || val === '')) val = p['nsc'];
+    if (lowH === 'ppf_account' && (val === undefined || val === '')) val = p['ppf'];
+    if (lowH === 'ssa_account' && (val === undefined || val === '')) val = p['ssa'];
+
+    return val !== undefined && val !== '' && val !== null ? Number(val) || val : 0;
   });
 
   if (targetRowIndex !== -1) {

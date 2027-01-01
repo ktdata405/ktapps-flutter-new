@@ -3,8 +3,7 @@ import 'package:http/http.dart' as http;
 
 class MsiService {
   static const String msiEndpoint =
-      'https://script.google.com/macros/s/AKfycbw7yTx-dy4SCE7B41YkhFnihqAbrR7l1PufEM51ih5SNlkh1ggBmpgq8h76SBUdKU_I/exec';
-
+      'https://script.google.com/macros/s/AKfycby2x42PpMteOHkUzlIkVgGnh2Few7lyTvCD3zD3ofgWFcDtoHZrq2wPA8SBsrLJec8G/exec';
   Future<dynamic> fetchReport() async {
     final response = await http.get(Uri.parse('$msiEndpoint?action=getReport&t=${DateTime.now().millisecondsSinceEpoch}'));
     if (response.statusCode < 400) {
@@ -30,6 +29,10 @@ class MsiService {
     );
     if (response.statusCode >= 400) {
       throw Exception('Failed to save MSI data');
+    }
+    final data = jsonDecode(response.body);
+    if (data['success'] != true) {
+      throw Exception(data['error'] ?? 'Failed to save MSI data');
     }
   }
 
